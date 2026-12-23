@@ -74,6 +74,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "author": "Lan",
             "version": "1.0",
         },
+        {
+            "name": "浮光",
+            "key": "themes/glass",
+            "author": "Xiaosi",
+            "version": "2.0",
+        },
     ],
     "themes_select": "themes/2024",
     "error_minute": 1,

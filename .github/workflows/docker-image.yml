@@ -71,11 +71,12 @@ jobs:
           echo "value=$revision" >> "$GITHUB_OUTPUT"
           echo "short=${revision::12}" >> "$GITHUB_OUTPUT"
 
-      - name: Resolve latest frontend revisions
+      - name: Resolve frontend revisions
         id: frontend-revisions
         shell: bash
         run: |
-          frontend_2024_ref="$(git ls-remote https://github.com/vastsa/FileCodeBoxFronted.git HEAD | cut -f1)"
+          frontend_2024_ref="$(sed -n 's/^ARG FRONTEND_2024_REF=//p' Dockerfile | head -1)"
+          [[ "$frontend_2024_ref" =~ ^[0-9a-f]{40}$ ]]
           frontend_2023_ref="$(git ls-remote https://github.com/vastsa/FileCodeBoxFronted2023.git HEAD | cut -f1)"
           test -n "$frontend_2024_ref"
           test -n "$frontend_2023_ref"

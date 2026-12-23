@@ -56,6 +56,8 @@ class ConfigService:
 
     def get_config(self):
         config = dict(settings.items())
+        # Existing installations may have saved a snapshot of an older image's themes.
+        config["themes_choices"] = settings.default_config["themes_choices"]
         config["admin_token"] = ""
         for key in INTERNAL_CONFIG_KEYS:
             config.pop(key, None)

@@ -4,6 +4,7 @@ import unittest
 from fastapi import HTTPException
 
 from core.settings import BASE_DIR, settings
+from apps.admin.config_service import ConfigService
 from apps.base.pages import index, resolve_theme_file
 from tests.helpers import SettingsOverrideMixin
 
@@ -15,6 +16,14 @@ THEMES_BUILT = all(
 
 
 class ThemeAssetTests(SettingsOverrideMixin, unittest.TestCase):
+    def test_glass_is_available_with_existing_theme_snapshot(self):
+        settings.themes_choices = [{"key": "themes/2024"}]
+        settings.themes_select = "themes/2024"
+        config = ConfigService().get_config()
+        choices = {theme["key"] for theme in config["themes_choices"]}
+        self.assertTrue({"themes/2023", "themes/2024", "themes/glass"} <= choices)
+        self.assertEqual(config["themes_select"], "themes/2024")
+
     def get_theme_index_asset(self, theme: str) -> str:
         assets = sorted((BASE_DIR / theme / "assets").glob("index-*.js"))
         self.assertTrue(assets, f"{theme} 缺少 index JS 资源")

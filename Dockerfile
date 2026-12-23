@@ -2,7 +2,7 @@
 # 前端产物与 CPU 架构无关，使用原生构建平台避免在 QEMU 中运行 Node/pnpm。
 FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-builder
 
-ARG FRONTEND_2024_REF=main
+ARG FRONTEND_2024_REF=3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2
 ARG FRONTEND_2023_REF=main
 
 RUN apk add --no-cache git python3 make g++
@@ -28,11 +28,18 @@ RUN git clone --filter=blob:none --no-checkout https://github.com/vastsa/FileCod
     npm install --legacy-peer-deps && \
     npm run build
 
+# 构建独立的浮光主题，复用 2024 的上传、取件、记录和管理后台。
+COPY frontend/ /build/glass/
+RUN cd /build/fronted-2024 && \
+    node /build/glass/install.mjs . && \
+    pnpm run check:architecture && pnpm run type-check && \
+    VITE_GIT_COMMIT="$(git rev-parse HEAD)" pnpm exec vite build --outDir /build/FileCodeBox/themes/glass --emptyOutDir
+
 # 第二阶段：构建最终镜像
 FROM python:3.12-slim-bookworm
 ARG APP_VERSION
 ARG VCS_REF=unknown
-ARG FRONTEND_2024_REF=main
+ARG FRONTEND_2024_REF=3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2
 ARG FRONTEND_2023_REF=main
 LABEL author="Lan"
 LABEL email="xzu@live.com"
@@ -56,6 +63,7 @@ RUN ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
 # 从构建阶段复制编译好的前端主题
 COPY --from=frontend-builder /build/FileCodeBox/themes/2024 ./themes/2024
 COPY --from=frontend-builder /build/fronted-2023/dist ./themes/2023
+COPY --from=frontend-builder /build/FileCodeBox/themes/glass ./themes/glass
 
 # 安装系统安全更新 + Python 依赖
 # 依赖从带哈希的锁定文件安装（--require-hashes），保证构建可复现、防供应链篡改。
