@@ -63,10 +63,9 @@ jobs:
           done
           exit 1
 
-      - name: Publish tagged packages and refresh Pages
+      - name: Publish tagged packages
         if: steps.release.outputs.release_created == 'true'
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
         run: |
           gh workflow run docker-image.yml --ref master -f release_tag="$RELEASE_TAG"
-          gh workflow run docs.yml --ref master

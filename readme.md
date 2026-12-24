@@ -8,7 +8,7 @@
 
 一个轻量、现代的自托管文件分享工具。无需注册，上传后获得口令，对方输入即可取件。
 
-[在线演示](https://share.lanol.cn)　·　[使用文档](https://sijinhui.github.io/FileCodeBox/)　·　[English](./readme_en.md)
+[在线演示](https://share.lanol.cn)　·　[使用文档](./docs/guide/getting-started.md)　·　[English](./readme_en.md)
 
 [![Release](https://img.shields.io/github/v/release/sijinhui/FileCodeBox?style=flat-square&color=111111)](https://github.com/sijinhui/FileCodeBox/releases/latest)
 [![GHCR](https://img.shields.io/badge/GHCR-FileCodeBox-blue?style=flat-square&logo=docker)](https://github.com/sijinhui/FileCodeBox/pkgs/container/filecodebox)
@@ -45,7 +45,7 @@ Go 后端基于 [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoon/File
 
 FileCodeBox 支持 **MCP Streamable HTTP**，可从兼容的 AI 客户端创建文本和文件分享。服务端点为 `http://<你的服务器地址>:12345/mcp`（本机部署可用 `http://localhost:12345/mcp`），默认无需 Token。工具包括 `share_text` 和 `share_file`。若关闭游客上传或启用 MCP Token 校验，客户端需配置 `Authorization: Bearer <管理员 Token>`。
 
-详见 [MCP 接入指南](https://sijinhui.github.io/FileCodeBox/guide/mcp)。
+详见 [MCP 接入指南](./docs/guide/mcp.md)。
 
 ## 简单，但足够强大
 
@@ -82,10 +82,10 @@ FileCodeBox 支持 **MCP Streamable HTTP**，可从兼容的 AI 客户端创建�
 
 ## 继续了解
 
-- [快速开始](https://sijinhui.github.io/FileCodeBox/guide/getting-started) · 部署、初始化与升级
-- [存储配置](https://sijinhui.github.io/FileCodeBox/guide/storage) · 本地与对象存储
-- [安全设置](https://sijinhui.github.io/FileCodeBox/guide/security) · 限流、会话与访问保护
-- [API 文档](https://sijinhui.github.io/FileCodeBox/api/) · 上传、取件与管理接口
+- [快速开始](./docs/guide/getting-started.md) · 部署、初始化与升级
+- [存储配置](./docs/guide/storage.md) · 本地与对象存储
+- [安全设置](./docs/guide/security.md) · 限流、会话与访问保护
+- [API 文档](./docs/api/index.md) · 上传、取件与管理接口
 - [前端源码](https://github.com/vastsa/FileCodeBoxFronted) · 当前 2024 主题
 
 ## 参与项目

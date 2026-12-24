@@ -8,7 +8,7 @@
 
 A lightweight, modern, self-hosted file sharing service. No account required—upload, share the passcode, and retrieve.
 
-[Live Demo](https://share.lanol.cn)　·　[Documentation](https://sijinhui.github.io/FileCodeBox/en/)　·　[简体中文](./readme.md)
+[Live Demo](https://share.lanol.cn)　·　[Documentation](./docs/en/guide/getting-started.md)　·　[简体中文](./readme.md)
 
 [![Release](https://img.shields.io/github/v/release/sijinhui/FileCodeBox?style=flat-square&color=111111)](https://github.com/sijinhui/FileCodeBox/releases/latest)
 [![GHCR](https://img.shields.io/badge/GHCR-FileCodeBox-blue?style=flat-square&logo=docker)](https://github.com/sijinhui/FileCodeBox/pkgs/container/filecodebox)
@@ -45,7 +45,7 @@ The Go backend adapts [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoo
 
 FileCodeBox supports **MCP over Streamable HTTP**, allowing compatible AI clients to create text and file shares. Use `http://<your-server>:12345/mcp` (or `http://localhost:12345/mcp` for a local instance). No token is required by default. The available tools are `share_text` and `share_file`. If guest uploads are disabled or MCP token validation is enabled, configure `Authorization: Bearer <admin token>` in the client.
 
-See the [MCP integration guide](https://sijinhui.github.io/FileCodeBox/en/guide/mcp).
+See the [MCP integration guide](./docs/en/guide/mcp.md).
 
 ## Simple, yet capable
 
@@ -82,10 +82,10 @@ See the [MCP integration guide](https://sijinhui.github.io/FileCodeBox/en/guide/
 
 ## Learn more
 
-- [Getting started](https://sijinhui.github.io/FileCodeBox/en/guide/getting-started) · deployment, setup, and upgrades
-- [Storage](https://sijinhui.github.io/FileCodeBox/en/guide/storage) · local and object storage
-- [Security](https://sijinhui.github.io/FileCodeBox/en/guide/security) · rate limits, sessions, and access protection
-- [API reference](https://sijinhui.github.io/FileCodeBox/en/api/) · upload, retrieval, and administration
+- [Getting started](./docs/en/guide/getting-started.md) · deployment, setup, and upgrades
+- [Storage](./docs/en/guide/storage.md) · local and object storage
+- [Security](./docs/en/guide/security.md) · rate limits, sessions, and access protection
+- [API reference](./docs/en/api/index.md) · upload, retrieval, and administration
 - [Frontend source](https://github.com/vastsa/FileCodeBoxFronted) · the active 2024 theme
 
 ## Contributing

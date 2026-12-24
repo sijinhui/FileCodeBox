@@ -1,21 +1,14 @@
 import { defineConfig } from 'vitepress'
 
-const pagesURL = new URL(process.env.DOCS_BASE_URL || 'https://sijinhui.github.io/FileCodeBox/')
-const base = process.env.DOCS_BASE_URL ? pagesURL.pathname.replace(/\/?$/, '/') : '/'
-
 export default defineConfig({
-  base,
   title: 'FileCodeBox',
   description: 'FileCodeBox 自托管文件与文本分享服务文档',
   lang: 'zh-CN',
   lastUpdated: true,
   cleanUrls: true,
-  sitemap: {
-    hostname: pagesURL.href.replace(/\/?$/, '/'),
-  },
   head: [
     ['meta', { name: 'theme-color', content: '#111111' }],
-    ['link', { rel: 'icon', href: base + 'logo_small.png' }],
+    ['link', { rel: 'icon', href: '/logo_small.png' }],
   ],
   locales: {
     root: {
