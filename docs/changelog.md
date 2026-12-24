@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.14.0](https://github.com/sijinhui/FileCodeBox/compare/v2.13.0...v2.14.0) (2026-12-24)
+
+
+### Features
+
+* **glass:** derive focus accents and button gradients from wallpaper previews ([16ccb4a](https://github.com/sijinhui/FileCodeBox/commit/16ccb4ad764b1a009d6084a87bb4b4b215b0cfa1))
+
 ## [2.13.0](https://github.com/sijinhui/FileCodeBox/compare/v2.12.0...v2.13.0) (2026-12-24)
 
 
