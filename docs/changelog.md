@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.14.1](https://github.com/sijinhui/FileCodeBox/compare/v2.14.0...v2.14.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **glass:** preserve WebGL refraction for large and transparent wallpapers and recover lost contexts ([b3be6fb](https://github.com/sijinhui/FileCodeBox/commit/b3be6fbae7a08f4e6b87ea10bfa56c3778ef6b3d))
+
 ## [2.14.0](https://github.com/sijinhui/FileCodeBox/compare/v2.13.0...v2.14.0) (2026-12-24)
 
 
