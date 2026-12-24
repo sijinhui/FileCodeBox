@@ -31,10 +31,13 @@ features:
     details: 支持本地、S3、OneDrive、WebDAV 与 OpenDAL
 ---
 
+<script setup>
+import { withBase } from 'vitepress'
+</script>
+
 ## 30 秒启动
 
 ```bash
-docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v ./data:/app/data \
@@ -43,23 +46,23 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  filecodebox:go-local
+  ghcr.io/sijinhui/filecodebox:latest
 ```
 
 打开 `http://localhost:12345`，按引导完成首次初始化。
 
 <div class="doc-paths">
-  <a class="doc-path" href="/guide/getting-started">
+  <a class="doc-path" :href="withBase('/guide/getting-started')">
     <span>开始使用</span>
     <strong>部署、初始化与升级</strong>
     <small>从一台空服务器开始运行 FileCodeBox →</small>
   </a>
-  <a class="doc-path" href="/guide/storage">
+  <a class="doc-path" :href="withBase('/guide/storage')">
     <span>管理服务</span>
     <strong>存储、配置与安全</strong>
     <small>为生产环境选择合适的存储和保护策略 →</small>
   </a>
-  <a class="doc-path" href="/api/">
+  <a class="doc-path" :href="withBase('/api/')">
     <span>集成开发</span>
     <strong>API 与上传流程</strong>
     <small>接入分享、分片上传和管理能力 →</small>

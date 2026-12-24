@@ -77,9 +77,8 @@ jobs:
         run: |
           frontend_2024_ref="$(sed -n 's/^ARG FRONTEND_2024_REF=//p' Dockerfile | head -1)"
           [[ "$frontend_2024_ref" =~ ^[0-9a-f]{40}$ ]]
-          frontend_2023_ref="$(git ls-remote https://github.com/vastsa/FileCodeBoxFronted2023.git HEAD | cut -f1)"
-          test -n "$frontend_2024_ref"
-          test -n "$frontend_2023_ref"
+          frontend_2023_ref="$(sed -n 's/^ARG FRONTEND_2023_REF=//p' Dockerfile | head -1)"
+          [[ "$frontend_2023_ref" =~ ^[0-9a-f]{40}$ ]]
           echo "frontend_2024=$frontend_2024_ref" >> "$GITHUB_OUTPUT"
           echo "frontend_2023=$frontend_2023_ref" >> "$GITHUB_OUTPUT"
 
@@ -129,3 +128,36 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: false
+
+  release-archives:
+    if: github.ref == 'refs/heads/master' && inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Verify published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$RELEASE_TAG" --json tagName --jq .tagName
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.release_tag }}
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Cross-compile release archives
+        run: |
+          test "v$(tr -d '[:space:]' < VERSION)" = "$RELEASE_TAG"
+          make frontend
+          bash scripts/package-release.sh
+      - name: Attach archives and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" dist/release/* --clobber

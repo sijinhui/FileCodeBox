@@ -15,10 +15,11 @@ FileCodeBox is a simple and efficient file sharing tool that supports temporary 
 
 ## Deployment Methods
 
+Download [Go binaries](https://github.com/sijinhui/FileCodeBox/releases/latest) or pull the image below. Stop the old service and back up the entire data volume before migrating from Python. Review the [upgrade and rollback procedure](https://github.com/sijinhui/FileCodeBox/blob/master/GO-MIGRATION.md).
+
 ### Docker Deployment (Recommended)
 
 ```bash
-docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v fcb-data:/app/data \
@@ -27,13 +28,14 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  filecodebox:go-local
+  ghcr.io/sijinhui/filecodebox:latest
 ```
 
 The named volume persists configuration and uploaded files across container upgrades.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `GOMEMLIMIT` | 64 MiB | Go runtime soft budget, reduced automatically for small containers |
 | `HOST` | `0.0.0.0` | Service listening address |
 | `PORT` | `12345` | Service port |
 | `APP_ENV` | `production` (Docker) | Runtime environment; production disables HTTP access logs by default |

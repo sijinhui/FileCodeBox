@@ -15,12 +15,13 @@ FileCodeBox 是一个简单高效的文件分享工具，支持文件临时中�
 
 ## 部署方式
 
+可下载 [Go 正式版程序包](https://github.com/sijinhui/FileCodeBox/releases/latest)，或使用下方镜像。从 Python 版升级前请先停止旧实例、备份完整数据卷，并阅读[升级与回滚指南](https://github.com/sijinhui/FileCodeBox/blob/master/GO-MIGRATION.md)。
+
 ### Docker 部署（推荐）
 
 #### 快速启动
 
 ```bash
-docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v fcb-data:/app/data \
@@ -29,7 +30,7 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  filecodebox:go-local
+  ghcr.io/sijinhui/filecodebox:latest
 ```
 
 #### Docker Compose
@@ -38,8 +39,7 @@ docker run -d --restart unless-stopped \
 version: "3"
 services:
   file-code-box:
-    build: .
-    image: filecodebox:go-local
+    image: ghcr.io/sijinhui/filecodebox:latest
     volumes:
       - fcb-data:/app/data:rw
     restart: unless-stopped
@@ -63,6 +63,7 @@ volumes:
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
+| `GOMEMLIMIT` | 64 MiB | Go 运行时内存软预算，小容器自动下调 |
 | `HOST` | `0.0.0.0` | 服务监听地址 |
 | `PORT` | `12345` | 服务端口 |
 | `APP_ENV` | `production`（Docker） | 运行环境；生产环境默认关闭 HTTP 访问日志 |
@@ -75,7 +76,6 @@ volumes:
 #### 自定义配置示例
 
 ```bash
-docker build -t filecodebox:go-local .
 docker run -d --restart=always \
   -p 12345:12345 \
   -v fcb-data:/app/data \
@@ -84,7 +84,7 @@ docker run -d --restart=always \
   --name filecodebox \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
-  filecodebox:go-local
+  ghcr.io/sijinhui/filecodebox:latest
 ```
 
 ### 配置反向代理（Nginx）

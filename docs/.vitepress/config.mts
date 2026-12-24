@@ -1,18 +1,21 @@
 import { defineConfig } from 'vitepress'
 
-// https://vitepress.dev/reference/site-config
+const pagesURL = new URL(process.env.DOCS_BASE_URL || 'https://sijinhui.github.io/FileCodeBox/')
+const base = process.env.DOCS_BASE_URL ? pagesURL.pathname.replace(/\/?$/, '/') : '/'
+
 export default defineConfig({
+  base,
   title: 'FileCodeBox',
   description: 'FileCodeBox 自托管文件与文本分享服务文档',
   lang: 'zh-CN',
   lastUpdated: true,
   cleanUrls: true,
   sitemap: {
-    hostname: 'https://fcb-docs.aiuo.net',
+    hostname: pagesURL.href.replace(/\/?$/, '/'),
   },
   head: [
     ['meta', { name: 'theme-color', content: '#111111' }],
-    ['link', { rel: 'icon', href: '/logo_small.png' }],
+    ['link', { rel: 'icon', href: base + 'logo_small.png' }],
   ],
   locales: {
     root: {
@@ -42,7 +45,7 @@ export default defineConfig({
               { text: '部署案例', link: '/showcase' },
               { text: '更新日志', link: '/changelog' },
               { text: '贡献指南', link: '/contributing' },
-              { text: 'GitHub', link: 'https://github.com/vastsa/FileCodeBox' },
+              { text: 'GitHub', link: 'https://github.com/sijinhui/FileCodeBox' },
             ],
           },
         ],
@@ -101,14 +104,14 @@ export default defineConfig({
           ],
         },
         socialLinks: [
-          { icon: 'github', link: 'https://github.com/vastsa/FileCodeBox' },
+          { icon: 'github', link: 'https://github.com/sijinhui/FileCodeBox' },
         ],
         footer: {
           message: '基于 LGPL-3.0 许可证发布',
           copyright: 'Copyright © 2022-present FileCodeBox',
         },
         editLink: {
-          pattern: 'https://github.com/vastsa/FileCodeBox/edit/master/docs/:path',
+          pattern: 'https://github.com/sijinhui/FileCodeBox/edit/master/docs/:path',
           text: '在 GitHub 上编辑此页',
         },
         docFooter: {
@@ -162,7 +165,7 @@ export default defineConfig({
               { text: 'Showcase', link: '/en/showcase' },
               { text: 'Changelog', link: '/en/changelog' },
               { text: 'Contributing', link: '/en/contributing' },
-              { text: 'GitHub', link: 'https://github.com/vastsa/FileCodeBox' },
+              { text: 'GitHub', link: 'https://github.com/sijinhui/FileCodeBox' },
             ],
           },
         ],
@@ -227,14 +230,14 @@ export default defineConfig({
           ],
         },
         socialLinks: [
-          { icon: 'github', link: 'https://github.com/vastsa/FileCodeBox' },
+          { icon: 'github', link: 'https://github.com/sijinhui/FileCodeBox' },
         ],
         footer: {
           message: 'Released under the LGPL-3.0 license',
           copyright: 'Copyright © 2022-present FileCodeBox',
         },
         editLink: {
-          pattern: 'https://github.com/vastsa/FileCodeBox/edit/master/docs/:path',
+          pattern: 'https://github.com/sijinhui/FileCodeBox/edit/master/docs/:path',
           text: 'Edit this page on GitHub',
         },
         docFooter: {
@@ -269,7 +272,7 @@ export default defineConfig({
 
     // 社交链接
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/vastsa/FileCodeBox' },
+      { icon: 'github', link: 'https://github.com/sijinhui/FileCodeBox' },
     ],
 
     // 页脚

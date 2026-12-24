@@ -8,12 +8,12 @@
 
 A lightweight, modern, self-hosted file sharing service. No account required—upload, share the passcode, and retrieve.
 
-[Live Demo](https://share.lanol.cn)　·　[Documentation](https://fcb-docs.aiuo.net/en/)　·　[简体中文](./readme.md)
+[Live Demo](https://share.lanol.cn)　·　[Documentation](https://sijinhui.github.io/FileCodeBox/en/)　·　[简体中文](./readme.md)
 
-[![Release](https://img.shields.io/github/v/release/vastsa/FileCodeBox?style=flat-square&color=111111)](https://github.com/vastsa/FileCodeBox/releases/latest)
-[![Docker Pulls](https://img.shields.io/docker/pulls/lanol/filecodebox?style=flat-square&logo=docker&color=111111)](https://hub.docker.com/r/lanol/filecodebox)
-[![Stars](https://img.shields.io/github/stars/vastsa/FileCodeBox?style=flat-square&logo=github&color=111111)](https://github.com/vastsa/FileCodeBox/stargazers)
-[![License](https://img.shields.io/github/license/vastsa/FileCodeBox?style=flat-square&color=111111)](./LICENSE)
+[![Release](https://img.shields.io/github/v/release/sijinhui/FileCodeBox?style=flat-square&color=111111)](https://github.com/sijinhui/FileCodeBox/releases/latest)
+[![GHCR](https://img.shields.io/badge/GHCR-FileCodeBox-blue?style=flat-square&logo=docker)](https://github.com/sijinhui/FileCodeBox/pkgs/container/filecodebox)
+[![Stars](https://img.shields.io/github/stars/sijinhui/FileCodeBox?style=flat-square&logo=github&color=111111)](https://github.com/sijinhui/FileCodeBox/stargazers)
+[![License](https://img.shields.io/github/license/sijinhui/FileCodeBox?style=flat-square&color=111111)](./LICENSE)
 
 <br />
 
@@ -23,7 +23,13 @@ A lightweight, modern, self-hosted file sharing service. No account required—u
 
 ## Run the Go backend
 
-From the repository root, build and start this branch with Docker Compose.
+Download a [release archive](https://github.com/sijinhui/FileCodeBox/releases/latest) or run the official Go image.
+
+```sh
+docker run -d --name filecodebox --restart unless-stopped -p 12345:12345 -v fcb-data:/app/data ghcr.io/sijinhui/filecodebox:latest
+```
+
+To build from source, run this command from the repository root.
 
 ```sh
 docker compose up -d --build
@@ -39,7 +45,7 @@ The Go backend adapts [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoo
 
 FileCodeBox supports **MCP over Streamable HTTP**, allowing compatible AI clients to create text and file shares. Use `http://<your-server>:12345/mcp` (or `http://localhost:12345/mcp` for a local instance). No token is required by default. The available tools are `share_text` and `share_file`. If guest uploads are disabled or MCP token validation is enabled, configure `Authorization: Bearer <admin token>` in the client.
 
-See the [MCP integration guide](https://fcb-docs.aiuo.net/en/guide/mcp).
+See the [MCP integration guide](https://sijinhui.github.io/FileCodeBox/en/guide/mcp).
 
 ## Simple, yet capable
 
@@ -76,15 +82,15 @@ See the [MCP integration guide](https://fcb-docs.aiuo.net/en/guide/mcp).
 
 ## Learn more
 
-- [Getting started](https://fcb-docs.aiuo.net/en/guide/getting-started) · deployment, setup, and upgrades
-- [Storage](https://fcb-docs.aiuo.net/en/guide/storage) · local and object storage
-- [Security](https://fcb-docs.aiuo.net/en/guide/security) · rate limits, sessions, and access protection
-- [API reference](https://fcb-docs.aiuo.net/en/api/) · upload, retrieval, and administration
+- [Getting started](https://sijinhui.github.io/FileCodeBox/en/guide/getting-started) · deployment, setup, and upgrades
+- [Storage](https://sijinhui.github.io/FileCodeBox/en/guide/storage) · local and object storage
+- [Security](https://sijinhui.github.io/FileCodeBox/en/guide/security) · rate limits, sessions, and access protection
+- [API reference](https://sijinhui.github.io/FileCodeBox/en/api/) · upload, retrieval, and administration
 - [Frontend source](https://github.com/vastsa/FileCodeBoxFronted) · the active 2024 theme
 
 ## Contributing
 
-[Issues](https://github.com/vastsa/FileCodeBox/issues/new/choose) and pull requests are welcome. FileCodeBox is released under [LGPL-3.0](./LICENSE).
+[Issues](https://github.com/sijinhui/FileCodeBox/issues/new/choose) and pull requests are welcome. FileCodeBox is released under [LGPL-3.0](./LICENSE).
 
 ## Disclaimer
 

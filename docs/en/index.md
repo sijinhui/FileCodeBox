@@ -31,10 +31,13 @@ features:
     details: Local, S3, OneDrive, WebDAV, and OpenDAL storage
 ---
 
+<script setup>
+import { withBase } from 'vitepress'
+</script>
+
 ## Start in 30 seconds
 
 ```bash
-docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v ./data:/app/data \
@@ -43,23 +46,23 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  filecodebox:go-local
+  ghcr.io/sijinhui/filecodebox:latest
 ```
 
 Open `http://localhost:12345` and complete the first-run setup.
 
 <div class="doc-paths">
-  <a class="doc-path" href="/en/guide/getting-started">
+  <a class="doc-path" :href="withBase('/en/guide/getting-started')">
     <span>Get started</span>
     <strong>Deploy, initialize, and upgrade</strong>
     <small>Run FileCodeBox from a clean server →</small>
   </a>
-  <a class="doc-path" href="/en/guide/storage">
+  <a class="doc-path" :href="withBase('/en/guide/storage')">
     <span>Operate</span>
     <strong>Storage, configuration, and security</strong>
     <small>Choose production-ready storage and protection →</small>
   </a>
-  <a class="doc-path" href="/en/api/">
+  <a class="doc-path" :href="withBase('/en/api/')">
     <span>Integrate</span>
     <strong>API and upload workflows</strong>
     <small>Build on sharing, chunked uploads, and administration →</small>
