@@ -93,7 +93,7 @@
         glass
         @preview="hue = wallpaperHue($event)"
         @reset="resetWallpaper"
-        @ready="appearance?.layout()"
+        @ready="wallpaperReady"
         @revealed="appearance?.showWall()"
       />
       <div class="shade"></div>
@@ -644,6 +644,11 @@ watch(
   (url) => appearance?.setCustom(!!url)
 )
 const hue = ref<number | null>(null)
+function wallpaperReady(image: HTMLImageElement) {
+  // Local wallpapers have no OSS preview. Sample the decoded original instead.
+  if (pictures.src) hue.value = wallpaperHue(image)
+  appearance?.layout()
+}
 function resetWallpaper() {
   hue.value = null
   appearance?.resetWall()

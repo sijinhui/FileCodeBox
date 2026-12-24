@@ -14,7 +14,7 @@ import { onMounted, ref, watch } from 'vue'
 const props = defineProps<{ src: string; glass?: boolean }>()
 const emit = defineEmits<{
   reset: []
-  ready: []
+  ready: [image: HTMLImageElement]
   revealed: []
   preview: [image: HTMLImageElement]
 }>()
@@ -174,7 +174,7 @@ onMounted(() => {
       }
       if (signal.aborted) return
       const fade = show(full, props.glass ? 230 : 480)
-      emit('ready')
+      emit('ready', full)
       await Promise.allSettled([reveal?.finished, fade?.finished])
       if (!signal.aborted) {
         if (!small.hidden) {

@@ -84,6 +84,7 @@ async function check(browser, theme, mobile) {
     })
     await page.waitForFunction(() => document.querySelector('#wall').naturalWidth === 8300)
     await lens.waitFor()
+    assert.equal((await palette()).hue, '')
     const pixel = await lens.evaluate(async (canvas) => {
       const gl = canvas.getContext('webgl2')
       // Read in the draw frame, before the browser clears the drawing buffer.
@@ -263,6 +264,8 @@ async function check(browser, theme, mobile) {
   assert.equal(await small.isHidden(), true)
 
   if (theme === 'glass') {
+    // Network originals still rely on their preview for colour.
+    assert.equal((await palette()).hue, '')
     await open(original)
     await (await take(thumbnail)).fulfill(image)
     await small.waitFor()
@@ -270,10 +273,10 @@ async function check(browser, theme, mobile) {
     await page.locator('#picturePick').setInputFiles({
       name: 'local.svg',
       mimeType: image.contentType,
-      buffer: Buffer.from(image.body)
+      buffer: Buffer.from(image.body.replace('#358391', '#4080c0'))
     })
     await page.waitForSelector('#wall[src^="blob:"]:visible')
-    assert.equal((await palette()).hue, '')
+    assert.equal((await palette()).hue, '210')
     await stale.fulfill(image)
     await page.locator('#adjust').click()
     assert.match(await large.getAttribute('src'), /^blob:/)
@@ -284,6 +287,7 @@ async function check(browser, theme, mobile) {
     assert.match(await large.getAttribute('src'), /^blob:/)
     await open(original)
     await page.waitForSelector('#wall[src^="blob:"]:visible')
+    assert.equal((await palette()).hue, '210')
     assert.deepEqual(requests, [])
     await pictures()
     await page.getByRole('button', { name: '使用 local.svg' }).waitFor()
@@ -303,6 +307,7 @@ async function check(browser, theme, mobile) {
     await useOfficial()
     await (await take(thumbnail)).fulfill(image)
     await small.waitFor()
+    assert.equal((await palette()).hue, '195')
     await (await take(original)).abort()
     await (await take(original)).abort()
     assert.ok(await small.isVisible())
@@ -323,6 +328,7 @@ async function check(browser, theme, mobile) {
     const gallery = page.locator('.pictureGrid button')
     await page.getByRole('button', { name: '使用 local.svg' }).click()
     await page.waitForFunction(() => document.querySelector('#wall').naturalWidth === 960)
+    assert.equal((await palette()).hue, '210')
     await open(original)
     await page.waitForSelector('#wall[src^="blob:"]:visible')
     assert.equal(await large.evaluate((el) => el.naturalWidth), 960)
@@ -393,10 +399,12 @@ async function check(browser, theme, mobile) {
       buffer: Buffer.from(image.body)
     })
     await page.waitForSelector('#wall[src^="blob:"]:visible')
+    assert.equal((await palette()).hue, '195')
     assert.match(await page.locator('#toast').innerText(), /仅在当前页面生效/)
     await open(signed)
     await large.waitFor()
     assert.equal(await large.getAttribute('src'), signed)
+    assert.equal((await palette()).hue, '')
   }
   assert.deepEqual(errors, [])
   await page.close()
