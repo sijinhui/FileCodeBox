@@ -255,6 +255,7 @@ export function mountGlass(body, initialBackground, onTheme) {
     panel.classList.remove('ready')
     renderer.clear()
     wall.hidden = true
+    body.classList.toggle('default-background', !url)
     if (!url) {
       wall.removeAttribute('src')
       return
