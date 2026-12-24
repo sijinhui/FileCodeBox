@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.11.0](https://github.com/sijinhui/FileCodeBox/compare/v2.10.1...v2.11.0) (2026-12-24)
+
+
+### Features
+
+* **release:** publish the Go backend with embedded themes, multi-platform archives and Pages ([70a4d1b](https://github.com/sijinhui/FileCodeBox/commit/70a4d1b8f9882bc9347fff878a7f9dc3f1eb54c9))
+
+
+### Performance Improvements
+
+* **backend:** bound upload memory and support 64 MiB containers ([e30368b](https://github.com/sijinhui/FileCodeBox/commit/e30368b9a931f6fd0f2984fe6ba5a51b78dd6ad0))
+* **memory:** default to a 64 MiB Go soft budget without a Docker limit ([155d327](https://github.com/sijinhui/FileCodeBox/commit/155d32766b3e34b882e1c518c837f2e2c975b013))
+
+
+### Refactoring
+
+* **backend:** migrate FileCodeBox 2.10.1 to Go ([b29bf8b](https://github.com/sijinhui/FileCodeBox/commit/b29bf8bc20d4af3da68d3051df4b1fe6318e8633))
+
 ## [2.10.1](https://github.com/sijinhui/FileCodeBox/compare/v2.10.0...v2.10.1) (2026-12-24)
 
 
