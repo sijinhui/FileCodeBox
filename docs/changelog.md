@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.10.0](https://github.com/sijinhui/FileCodeBox/releases/tag/v2.10.0) (2026-12-24)
+
+- 新增可选的「浮光 V2」主题，支持屏幕键盘、手机底部抽屉、玻璃折射、亮暗蒙版和浏览器外观偏好。保留 2023、2024 主题及管理后台。
+- 已有站点可在系统设置中切换到浮光，原有主题选择保持不变。
+- 在 GitHub Container Registry 发布 AMD64 和 ARM64 镜像。
+
 ## [2.9.4](https://github.com/vastsa/FileCodeBox/compare/v2.9.3...v2.9.4) (2026-12-11)
 
 
