@@ -14,7 +14,7 @@ void main(){
 precision highp float;
 uniform sampler2D wallpaper;
 uniform vec2 size,bufferSize,contact,hover;
-uniform vec4 source;
+uniform vec4 source,backdrop;
 uniform vec2 maskOpacity;
 uniform float radius,blurPx,level,bright,age,pressure,hovering;
 out vec4 frag;
@@ -24,7 +24,14 @@ float sd(vec2 p){
  return length(max(q,0.))+min(max(q.x,q.y),0.)-radius;
 }
 vec3 scene(vec2 p,float lod){
- vec3 raw=textureLod(wallpaper,(p-source.xy)/source.zw,lod).rgb;
+ vec4 texel=textureLod(wallpaper,(p-source.xy)/source.zw,lod);
+ vec3 raw=texel.rgb;
+ if(texel.a<1.){
+   // Premultiplied pixels over --wallpaper-base (ellipse at 50% 35%, farthest corner).
+   vec2 uv=(p-backdrop.xy)/backdrop.zw;
+   float r=length((uv-vec2(.5,.35))/vec2(.5,.65))/sqrt(2.);
+   raw+=vec3((1.-texel.a)*mix(162.,119.,min(1.,r))/255.);
+ }
  // The DOM mask sits behind the WebGL canvas. Apply the same tint to its samples.
  return mix(mix(raw,vec3(9.,9.,11.)/255.,maskOpacity.x),mix(raw,vec3(1.),maskOpacity.y),bright);
 }
@@ -78,33 +85,41 @@ void main(){
       antialias: false
     })
     if (!gl) return
-    const program = gl.createProgram()
-    for (const [type, src] of [
-      [gl.VERTEX_SHADER, vertex],
-      [gl.FRAGMENT_SHADER, fragment]
-    ]) {
-      const s = gl.createShader(type)
-      gl.shaderSource(s, src)
-      gl.compileShader(s)
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s))
-      gl.attachShader(program, s)
+    let program, u
+    function initResources() {
+      program = gl.createProgram()
+      for (const [type, src] of [
+        [gl.VERTEX_SHADER, vertex],
+        [gl.FRAGMENT_SHADER, fragment]
+      ]) {
+        const s = gl.createShader(type)
+        gl.shaderSource(s, src)
+        gl.compileShader(s)
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s))
+        gl.attachShader(program, s)
+        gl.deleteShader(s)
+      }
+      gl.linkProgram(program)
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+        throw Error(gl.getProgramInfoLog(program))
+      gl.useProgram(program)
+      const loc = (name) => gl.getUniformLocation(program, name)
+      const keys =
+        'size bufferSize source backdrop maskOpacity radius blurPx level bright hover hovering contact pressure age'.split(
+          ' '
+        )
+      u = Object.fromEntries(keys.map((n) => [n, loc(n)]))
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+      for (let axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+        gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE)
     }
-    gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
-    gl.useProgram(program)
-    const loc = (name) => gl.getUniformLocation(program, name)
-    const keys =
-      'size bufferSize source maskOpacity radius blurPx level bright hover hovering contact pressure age'.split(
-        ' '
-      )
-    const u = Object.fromEntries(keys.map((n) => [n, loc(n)]))
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    for (let axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
-      gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE)
+    initResources()
     let frame = 0,
       loaded = false,
+      revealed = false,
       hover = [0, 0],
       over = 0,
       touch = [0, 0],
@@ -117,6 +132,7 @@ void main(){
       if (!loaded || gl.isContextLost()) return
       const box = panel.getBoundingClientRect(),
         bg = wall.getBoundingClientRect(),
+        area = wall.parentElement.getBoundingClientRect(),
         dpr = Math.min(2, devicePixelRatio)
       const w = Math.round(box.width * dpr),
         h = Math.round(box.height * dpr)
@@ -129,6 +145,7 @@ void main(){
       gl.uniform2f(u.size, box.width, box.height)
       gl.uniform2f(u.bufferSize, w, h)
       gl.uniform4f(u.source, bg.x - box.x, bg.y - box.y, bg.width, bg.height)
+      gl.uniform4f(u.backdrop, area.x - box.x, area.y - box.y, area.width, area.height)
       gl.uniform1f(u.radius, parseFloat(getComputedStyle(panel).borderRadius))
       gl.uniform1f(u.level, 1 - Number($('alpha').value) / 100)
       gl.uniform1f(u.blurPx, Number($('blur').value))
@@ -145,36 +162,56 @@ void main(){
       panel.classList.add('ready')
       if (Math.abs(goal - force) > 0.002 || now - release < 800) queue()
     }
-    clear = () => {
+    function fallback() {
       loaded = false
+      cancelAnimationFrame(frame)
+      frame = 0
+      panel.classList.remove('ready')
+    }
+    clear = () => {
+      revealed = false
+      fallback()
     }
     signal.addEventListener(
       'abort',
       () => {
-        loaded = false
-        cancelAnimationFrame(frame)
+        clear()
         gl.deleteProgram(program)
         gl.getExtension('WEBGL_lose_context')?.loseContext()
       },
       { once: true }
     )
     queue = () => {
-      if (!signal.aborted && !frame) frame = requestAnimationFrame(draw)
+      if (loaded && !signal.aborted && !frame) frame = requestAnimationFrame(draw)
     }
     upload = () => {
-      loaded = false
-      if (
-        Math.max(wall.naturalWidth, wall.naturalHeight) >
-        Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE))
-      ) {
-        panel.classList.remove('ready')
-        return
+      revealed = true
+      if (signal.aborted || gl.isContextLost()) return
+      try {
+        const width = wall.naturalWidth,
+          height = wall.naturalHeight
+        if (!width || !height || !wall.crossOrigin) return fallback()
+        const limit = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE))
+        // Keep the original for CSS and cropping. Bound only the GPU copy and its mipmaps.
+        const scale = Math.min(1, limit / Math.max(width, height), 4096 / Math.sqrt(width * height))
+        let source = wall
+        if (scale < 1) {
+          source = document.createElement('canvas')
+          source.width = Math.max(1, Math.floor(width * scale))
+          source.height = Math.max(1, Math.floor(height * scale))
+          const ctx = source.getContext('2d')
+          if (!ctx) return fallback()
+          ctx.drawImage(wall, 0, 0, source.width, source.height)
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
+        gl.generateMipmap(gl.TEXTURE_2D)
+        if (gl.getError() !== gl.NO_ERROR) return fallback()
+        loaded = true
+        queue()
+      } catch (err) {
+        fallback()
+        console.warn(err)
       }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, wall)
-      gl.generateMipmap(gl.TEXTURE_2D)
-      loaded = gl.getError() === gl.NO_ERROR
-      if (!loaded) panel.classList.remove('ready')
-      queue()
     }
     panel.onpointermove = (e) => {
       if (e.pointerType === 'mouse' && !reduced.matches) {
@@ -200,16 +237,27 @@ void main(){
       }
       queue()
     })
-    canvas.onwebglcontextlost = (e) => {
-      e.preventDefault()
-      panel.classList.remove('ready')
-    }
-    canvas.onwebglcontextrestored = () => {
-      if (!signal.aborted) {
-        init()
-        if (wall.crossOrigin && wall.naturalWidth) upload()
-      }
-    }
+    canvas.addEventListener(
+      'webglcontextlost',
+      (e) => {
+        e.preventDefault()
+        fallback()
+      },
+      { signal }
+    )
+    canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        try {
+          initResources()
+          if (revealed) upload()
+        } catch (err) {
+          fallback()
+          console.warn(err)
+        }
+      },
+      { signal }
+    )
   }
   try {
     init()

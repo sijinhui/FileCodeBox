@@ -68,6 +68,45 @@ async function check(browser, theme, mobile) {
   const large = page.locator('.wallpaper img:last-child')
   const layers = page.locator('.wallpaper-images')
   const veil = page.locator('.wallpaper .veil')
+  const lens = page.locator('#panel.ready #lens')
+  async function checkLocalLens() {
+    // A wide, transparent PNG needs both texture resizing and the neutral CSS base.
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 8300
+      canvas.height = 128
+      return canvas.toDataURL().split(',')[1]
+    })
+    await page.locator('#picturePick').setInputFiles({
+      name: 'panorama.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(png, 'base64')
+    })
+    await page.waitForFunction(() => document.querySelector('#wall').naturalWidth === 8300)
+    await lens.waitFor()
+    const pixel = await lens.evaluate(async (canvas) => {
+      const gl = canvas.getContext('webgl2')
+      // Read in the draw frame, before the browser clears the drawing buffer.
+      document.querySelector('#alpha').dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise(requestAnimationFrame)
+      const rgba = new Uint8Array(4)
+      gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba)
+      return [...rgba]
+    })
+    assert.equal(pixel[3], 255)
+    assert.ok(
+      pixel.slice(0, 3).every((v) => v > 175 && v < 225),
+      'Light glass over grey: ' + pixel
+    )
+    const ext = await lens.evaluateHandle((canvas) =>
+      canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    )
+    await ext.evaluate((extension) => extension.loseContext())
+    await lens.waitFor({ state: 'hidden' })
+    await ext.evaluate((extension) => extension.restoreContext())
+    await ext.dispose()
+    await lens.waitFor()
+  }
   async function palette() {
     return page.evaluate(() => {
       const root = document.querySelector('.glass-root')
@@ -149,6 +188,7 @@ async function check(browser, theme, mobile) {
   assert.deepEqual(requests.sort(), [random + '?format=json', thumbnail, original].sort())
   assert.equal(await large.evaluate((el) => el.naturalWidth), 960)
   if (theme === 'glass') {
+    await lens.waitFor()
     assert.ok(
       await large.evaluate((el) => Math.abs(el.offsetLeft - (innerWidth - el.width) * 0.25) < 1)
     )
@@ -201,6 +241,18 @@ async function check(browser, theme, mobile) {
     await (await take(original)).abort()
     assert.ok(await small.isVisible())
     assert.ok(await large.isHidden())
+    assert.ok(await lens.isHidden())
+
+    await open(original)
+    await (await take(thumbnail)).fulfill(image)
+    // Simulate the browser rejecting the anonymous request, then allowing display only.
+    await (await take(original)).abort()
+    await (await take(original)).fulfill({ ...image, headers: {} })
+    await large.waitFor()
+    await small.waitFor({ state: 'hidden' })
+    assert.equal(await large.getAttribute('crossorigin'), null)
+    assert.ok(await lens.isHidden())
+    await checkLocalLens()
   }
 
   await open(random + '?x-oss-process=' + crop)
