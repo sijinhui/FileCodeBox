@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.0](https://github.com/sijinhui/FileCodeBox/compare/v2.11.0...v2.12.0) (2026-12-24)
+
+
+### Features
+
+* **auth:** support passwordless admin sign-in with passkeys, revocable JWTs and offline or SSH recovery ([6910680](https://github.com/sijinhui/FileCodeBox/commit/6910680331b16ffc99cea454cdf4538f8ea1a205))
+
 ## [2.11.0](https://github.com/sijinhui/FileCodeBox/compare/v2.10.1...v2.11.0) (2026-12-24)
 
 
