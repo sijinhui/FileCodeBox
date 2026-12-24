@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.10.1](https://github.com/sijinhui/FileCodeBox/compare/v2.10.0...v2.10.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **theme:** prevent the Glass gradient flashing while wallpapers load ([327a732](https://github.com/sijinhui/FileCodeBox/commit/327a732b2a600617d3ff6af3a23f756d6c468d7a))
+
 ## [2.10.0](https://github.com/sijinhui/FileCodeBox/releases/tag/v2.10.0) (2026-12-24)
 
 - 新增可选的「浮光 V2」主题，支持屏幕键盘、手机底部抽屉、玻璃折射、亮暗蒙版和浏览器外观偏好。保留 2023、2024 主题及管理后台。
