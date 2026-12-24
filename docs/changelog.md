@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.16.0](https://github.com/sijinhui/FileCodeBox/compare/v2.15.1...v2.16.0) (2026-12-24)
+
+
+### Features
+
+* **glass:** persist local wallpapers and manage history in a shared toolbar card ([44e7526](https://github.com/sijinhui/FileCodeBox/commit/44e7526b5f77d610c81a016fce5537ba082c50a9))
+
 ## [2.15.1](https://github.com/sijinhui/FileCodeBox/compare/v2.15.0...v2.15.1) (2026-12-24)
 
 
