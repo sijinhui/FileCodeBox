@@ -68,6 +68,19 @@ async function check(browser, theme, mobile) {
   const large = page.locator('.wallpaper img:last-child')
   const layers = page.locator('.wallpaper-images')
   const veil = page.locator('.wallpaper .veil')
+  async function palette() {
+    return page.evaluate(() => {
+      const root = document.querySelector('.glass-root')
+      const button = getComputedStyle(document.querySelector('#fetch'))
+      document.querySelector('#pin').focus()
+      return {
+        hue: root.style.getPropertyValue('--wall-hue'),
+        line: getComputedStyle(document.querySelector('#take'), '::after').backgroundColor,
+        outline: getComputedStyle(document.querySelector('#code .here')).outlineColor,
+        gradient: button.backgroundImage
+      }
+    })
+  }
   async function checkSpread() {
     const { origin, mask, center } = await veil.evaluate((el) => {
       const panel = document.querySelector('#panel')?.getBoundingClientRect()
@@ -100,7 +113,9 @@ async function check(browser, theme, mobile) {
   }
 
   await open(random)
-  const base = await page.locator('.wallpaper').evaluate((el) => getComputedStyle(el).backgroundImage)
+  const base = await page
+    .locator('.wallpaper')
+    .evaluate((el) => getComputedStyle(el).backgroundImage)
   const colours = [...base.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)]
   assert.ok(colours.length && colours.every(([, r, g, b]) => r === g && g === b), base)
   await (await take(thumbnail)).fulfill(image)
@@ -110,10 +125,17 @@ async function check(browser, theme, mobile) {
   if (theme === 'glass' && !mobile) await checkSpread()
   else assert.ok(await veil.isHidden())
   if (theme === 'glass') {
+    const dark = await palette()
+    assert.equal(dark.hue, '195')
+    if (!mobile) assert.equal(dark.line, dark.outline)
     assert.equal(await page.locator('#lightMask').inputValue(), '100')
     assert.equal(await page.locator('#darkMask').inputValue(), '55')
     await page.locator('#light').click()
     await page.locator('.glass-root.is-light').waitFor()
+    const light = await palette()
+    if (!mobile) assert.equal(light.line, light.outline)
+    assert.notEqual(light.line, dark.line)
+    assert.equal(light.hue, dark.hue)
     await page.locator('#crop').evaluate((el) => {
       el.value = 25
       el.dispatchEvent(new Event('input'))
@@ -145,10 +167,12 @@ async function check(browser, theme, mobile) {
   await large.waitFor()
   if (theme === 'glass') await checkSpread()
   await late.fulfill(image)
+  if (theme === 'glass') await page.locator('.glass-root[data-tinted]').waitFor()
   assert.equal(await small.isHidden(), true)
 
   await open(original)
   await (await take(thumbnail)).abort()
+  if (theme === 'glass') await (await take(thumbnail)).abort()
   await (await take(original)).fulfill(image)
   await large.waitFor()
   assert.equal(await small.isHidden(), true)
@@ -164,6 +188,7 @@ async function check(browser, theme, mobile) {
       buffer: Buffer.from(image.body)
     })
     await page.waitForSelector('#wall[src^="blob:"]:visible')
+    assert.equal((await palette()).hue, '')
     await stale.fulfill(image)
     await page.locator('#adjust').click()
     assert.match(await large.getAttribute('src'), /^blob:/)
@@ -179,12 +204,30 @@ async function check(browser, theme, mobile) {
   }
 
   await open(random + '?x-oss-process=' + crop)
-  await (await take(croppedThumb)).fulfill(image)
+  await (
+    await take(croppedThumb)
+  ).fulfill({ ...image, body: image.body.replace('#358391', '#c82929') })
   await small.waitFor()
+  if (theme === 'glass') {
+    const red = await palette()
+    assert.equal(red.hue, '0')
+    assert.match(red.gradient, /rgb\(25\d, 2\d\d, 2\d\d\)/)
+  }
   await (await take(cropped)).fulfill(image)
   await large.waitFor()
   assert.equal(await large.getAttribute('src'), cropped)
   assert.equal(requests.length, 3)
+
+  if (theme === 'glass') {
+    await open(original)
+    await (
+      await take(thumbnail)
+    ).fulfill({ ...image, body: image.body.replace('#358391', '#999999') })
+    await small.waitFor()
+    assert.equal((await palette()).hue, '')
+    await (await take(original)).fulfill(image)
+    await large.waitFor()
+  }
 
   const signed = cropped + '&Signature=example'
   await open(signed)

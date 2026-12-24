@@ -717,6 +717,26 @@ dialog {
   background: linear-gradient(164deg, #ffcc96, #ff9958 80%);
   color: #411c0b;
 }
+.glass-root[data-tinted] {
+  --accent: hsl(var(--wall-hue) 82% 82%);
+}
+.glass-root[data-tinted].is-light {
+  --accent: hsl(var(--wall-hue) 72% 21%);
+}
+.glass-root[data-tinted] .action {
+  color: hsl(var(--wall-hue) 55% 12%);
+  background: linear-gradient(
+    165deg,
+    hsl(var(--wall-hue) 86% 91%),
+    hsl(var(--wall-hue) 77% 78%) 65%,
+    hsl(var(--wall-hue) 74% 70%)
+  );
+  box-shadow:
+    0 4px 14px hsl(var(--wall-hue) 60% 22% / 22%),
+    inset 0 1px 2px #fffc,
+    inset 0 0 0 1px #fff7,
+    inset 1px -2px 3px hsl(var(--wall-hue) 65% 43% / 20%);
+}
 @media (prefers-reduced-motion: reduce) {
   .shade {
     transition: none;

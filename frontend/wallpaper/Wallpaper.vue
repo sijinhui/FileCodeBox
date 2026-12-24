@@ -12,7 +12,12 @@
 import { onMounted, ref, watch } from 'vue'
 
 const props = defineProps<{ src: string; glass?: boolean }>()
-const emit = defineEmits<{ reset: []; ready: []; revealed: [] }>()
+const emit = defineEmits<{
+  reset: []
+  ready: []
+  revealed: []
+  preview: [image: HTMLImageElement]
+}>()
 const layers = ref<HTMLDivElement>()
 const veil = ref<HTMLDivElement>()
 const preview = ref<HTMLImageElement>()
@@ -143,9 +148,21 @@ onMounted(() => {
 
       const thumb = previewUrl(url)
       if (thumb) {
-        void decode(small, thumb).then((ok) => {
-          if (ok && !signal.aborted && full.hidden) show(small, 420)
-        })
+        // The thumbnail may finish after a cached original. Still sample its
+        // pixels without showing it over the original or delaying the reveal.
+        async function loadPreview(thumb: URL) {
+          if (props.glass) small.crossOrigin = 'anonymous'
+          if (!(await decode(small, thumb))) {
+            if (signal.aborted || !small.crossOrigin || !full.hidden) return
+            small.removeAttribute('crossorigin')
+            if (!(await decode(small, thumb))) return
+          }
+          if (signal.aborted) return
+          if (small.crossOrigin) emit('preview', small)
+          if (full.hidden) show(small, 420)
+          else small.removeAttribute('src')
+        }
+        void loadPreview(thumb)
       }
 
       if (props.glass) full.crossOrigin = 'anonymous'
@@ -160,8 +177,10 @@ onMounted(() => {
       emit('ready')
       await Promise.allSettled([reveal?.finished, fade?.finished])
       if (!signal.aborted) {
-        small.hidden = true
-        small.removeAttribute('src')
+        if (!small.hidden) {
+          small.hidden = true
+          small.removeAttribute('src')
+        }
         emit('revealed')
       }
     },

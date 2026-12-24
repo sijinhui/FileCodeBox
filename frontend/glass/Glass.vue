@@ -1,5 +1,11 @@
 <template>
-  <div ref="root" class="glass-root" @keydown.esc="padOpen = false">
+  <div
+    ref="root"
+    class="glass-root"
+    :data-tinted="hue !== null || undefined"
+    :style="{ '--wall-hue': hue ?? undefined }"
+    @keydown.esc="padOpen = false"
+  >
     <svg id="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol id="keyboard" viewBox="0 0 24 24">
         <rect x="1.5" y="5" width="21" height="14" rx="3" />
@@ -85,7 +91,8 @@
       <Wallpaper
         :src="wallpaper"
         glass
-        @reset="appearance?.resetWall()"
+        @preview="hue = wallpaperHue($event)"
+        @reset="resetWallpaper"
         @ready="appearance?.layout()"
         @revealed="appearance?.showWall()"
       />
@@ -465,6 +472,7 @@ import { useRetrieveFlow, useSendFlow, useSiteBackground } from '@/composables'
 import { readClipboardText } from '@/utils/clipboard'
 import { ROUTES } from '@/constants'
 import { mountGlass } from './appearance.js'
+import { wallpaperHue } from './palette'
 import Wallpaper from '@/components/Wallpaper.vue'
 import SideDrawer from '@/components/common/SideDrawer.vue'
 import FileDetailModal from '@/components/common/FileDetailModal.vue'
@@ -490,6 +498,11 @@ const tail = computed(() => (letters.value ? 2 : 1))
 const { backgroundUrl } = useSiteBackground()
 const localWallpaper = ref('')
 const wallpaper = computed(() => localWallpaper.value || backgroundUrl.value)
+const hue = ref<number | null>(null)
+function resetWallpaper() {
+  hue.value = null
+  appearance?.resetWall()
+}
 const {
   code,
   isWorking,
