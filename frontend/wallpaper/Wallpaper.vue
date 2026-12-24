@@ -22,6 +22,27 @@ function isSiteImage(url: URL) {
   return url.origin === 'https://oss.xiaosi.cc' && url.pathname.startsWith('/images/')
 }
 
+function previewUrl(url: URL) {
+  if (!isSiteImage(url)) return
+  let resize = 'l_160'
+  if (url.search) {
+    // Match the site's centered crop. Leave signed URLs and other operations alone.
+    const process = url.searchParams.get('x-oss-process')
+    if (!process || url.searchParams.size !== 1) return
+    const crop = process.match(
+      /^image\/resize,m_fill,w_([1-9]\d{0,4}),h_([1-9]\d{0,4})(?:\/(?:quality,[qQ]_\d+|format,\w+|interlace,[01]))*$/
+    )
+    if (!crop) return
+    const width = Number(crop[1])
+    const height = Number(crop[2])
+    const scale = 160 / Math.max(width, height)
+    resize = `m_fill,w_${Math.max(1, Math.round(width * scale))},h_${Math.max(1, Math.round(height * scale))}`
+  }
+  const thumb = new URL(url)
+  thumb.search = `x-oss-process=image/resize,${resize}/blur,r_3,s_2/format,webp/quality,Q_65`
+  return thumb
+}
+
 async function resolveWallpaper(src: string, signal: AbortSignal) {
   const url = new URL(src, location.href)
   if (url.origin === 'https://img.xiaosi.cc' && url.pathname === '/random') {
@@ -120,10 +141,8 @@ onMounted(() => {
       const url = await resolveWallpaper(src, signal)
       if (signal.aborted) return
 
-      // Never modify signed URLs or apply a second transformation.
-      if (isSiteImage(url) && !url.search) {
-        const thumb = new URL(url)
-        thumb.search = 'x-oss-process=image/resize,l_160/blur,r_3,s_2/format,webp/quality,Q_65'
+      const thumb = previewUrl(url)
+      if (thumb) {
         void decode(small, thumb).then((ok) => {
           if (ok && !signal.aborted && full.hidden) show(small, 420)
         })

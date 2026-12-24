@@ -8,8 +8,11 @@ const root = process.argv[2] || 'themes'
 const site = 'http://localhost:12345'
 const random = 'https://img.xiaosi.cc/random'
 const original = 'https://oss.xiaosi.cc/images/test.png'
+const crop = 'image/resize,m_fill,w_2560,h_1632/quality,q_82/format,jpg/interlace,1'
+const cropped = original + '?x-oss-process=' + crop
 const thumbnail =
   original + '?x-oss-process=image/resize,l_160/blur,r_3,s_2/format,webp/quality,Q_65'
+const croppedThumb = thumbnail.replace('l_160', 'm_fill,w_160,h_102')
 const image = {
   contentType: 'image/svg+xml',
   headers: { 'Access-Control-Allow-Origin': '*' },
@@ -42,7 +45,7 @@ async function check(browser, theme, mobile) {
         const html = readFileSync(join(root, theme, 'index.html'), 'utf8')
         return route.fulfill({
           contentType: 'text/html',
-          body: html.replace('{{background}}', background)
+          body: html.replace('{{background}}', background.replaceAll('&', '&amp;'))
         })
       }
       if (url.pathname === '/api/v1/config') {
@@ -54,10 +57,11 @@ async function check(browser, theme, mobile) {
       return route.fulfill({ status: 404 })
     }
     requests.push(url.href)
-    if (url.href === random + '?format=json') {
-      return route.fulfill({ json: { url: original }, headers: image.headers })
+    if (url.origin + url.pathname === random && url.searchParams.get('format') === 'json') {
+      const target = url.searchParams.get('x-oss-process') === crop ? cropped : original
+      return route.fulfill({ json: { url: target }, headers: image.headers })
     }
-    if (url.href === thumbnail || url.href === original) return pending.push(route)
+    if ([thumbnail, original, cropped, croppedThumb].includes(url.href)) return pending.push(route)
     return route.fulfill(image)
   })
   const small = page.locator('.wallpaper .preview')
@@ -174,7 +178,15 @@ async function check(browser, theme, mobile) {
     assert.ok(await large.isHidden())
   }
 
-  const signed = original + '?Signature=example'
+  await open(random + '?x-oss-process=' + crop)
+  await (await take(croppedThumb)).fulfill(image)
+  await small.waitFor()
+  await (await take(cropped)).fulfill(image)
+  await large.waitFor()
+  assert.equal(await large.getAttribute('src'), cropped)
+  assert.equal(requests.length, 3)
+
+  const signed = cropped + '&Signature=example'
   await open(signed)
   await large.waitFor()
   assert.deepEqual(requests, [signed])
