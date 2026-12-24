@@ -1,8 +1,9 @@
 export function mountGlass(
   root: HTMLElement,
-  setLocalWallpaper: (url: string) => void,
+  closeCard: (focus?: boolean) => void,
   onTheme: (dark: boolean) => void
 ): {
+  setCustom: (custom: boolean) => void
   resetWall: () => void
   layout: () => void
   showWall: () => void

@@ -115,12 +115,22 @@
         <span>{{ config.name }}</span>
       </div>
       <div class="tools glass">
-        <button id="pictureBtn" title="选择本地壁纸" aria-label="选择本地壁纸">
+        <button
+          id="pictureBtn"
+          title="壁纸"
+          aria-label="壁纸"
+          aria-controls="pictures"
+          :aria-expanded="openCard === 'pictures'"
+          :aria-disabled="pictures.busy"
+          @click="!pictures.busy && toggleCard('pictures')"
+        >
           <svg><use href="#picture" /></svg>
         </button>
         <input
           type="file"
           id="picturePick"
+          ref="picturePick"
+          @change="pictures.pick"
           hidden
           accept="image/jpeg,image/png,image/webp,image/avif"
         />
@@ -129,7 +139,8 @@
           title="玻璃与壁纸"
           aria-label="玻璃与壁纸"
           aria-controls="prefs"
-          aria-expanded="false"
+          :aria-expanded="openCard === 'prefs'"
+          @click="toggleCard('prefs')"
         >
           <svg><use href="#sliders" /></svg>
         </button>
@@ -140,13 +151,73 @@
           <svg><use href="#eyeoff" /></svg>
         </button>
       </div>
-      <aside id="prefs" hidden class="glass">
-        <div class="title">
-          <b>玻璃与壁纸</b
-          ><button id="closePrefs" aria-label="关闭设置">
-            <svg aria-hidden="true"><use href="#close" /></svg>
+      <ToolCard
+        id="pictures"
+        title="壁纸"
+        close-label="关闭壁纸菜单"
+        :open="openCard === 'pictures'"
+        @close="closeCard(true)"
+      >
+        <button class="pictureAction" :disabled="pictures.busy" @click="pictures.browse">
+          <svg><use href="#picture" /></svg>更换壁纸
+        </button>
+        <button
+          class="pictureAction"
+          :disabled="pictures.busy || !pictures.src"
+          @click="pictures.choose()"
+        >
+          <svg viewBox="0 0 24 24"><path d="M3.5 4.5V10H9M4 10a8.5 8.5 0 1 1 1.6 7.7" /></svg>
+          还原官方壁纸
+          <small v-if="!pictures.src">使用中</small>
+        </button>
+        <div class="title historyTitle">
+          <b>历史壁纸</b>
+          <button
+            v-if="pictures.history.length"
+            :disabled="pictures.busy"
+            @click="pictures.managing = !pictures.managing"
+          >
+            {{ pictures.managing ? '完成' : '管理' }}
           </button>
         </div>
+        <div v-if="pictures.history.length" class="pictureGrid">
+          <button
+            v-for="item in pictures.history"
+            :key="item.id"
+            :title="item.name"
+            :disabled="pictures.busy"
+            :aria-label="(pictures.managing ? '删除 ' : '使用 ') + item.name"
+            :aria-current="pictures.active === item.id"
+            @click="pictures.managing ? pictures.remove(item.id) : pictures.choose(item.id)"
+          >
+            <img :src="item.thumbnail" loading="lazy" alt="" />
+            <span v-if="pictures.managing"
+              ><svg><use href="#close" /></svg
+            ></span>
+            <span v-else-if="pictures.active === item.id">
+              <svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></svg>
+            </span>
+          </button>
+        </div>
+        <button
+          v-if="pictures.managing"
+          class="clearPictures"
+          :disabled="pictures.busy"
+          @click="pictures.remove()"
+        >
+          清空历史壁纸
+        </button>
+        <p v-else-if="pictures.history.length">点击缩略图即可切换。壁纸仅保存在此浏览器。</p>
+        <p v-else-if="pictures.unavailable" role="status">无法读取壁纸历史，仍可临时更换壁纸。</p>
+        <p v-else>还没有历史壁纸。所选图片仅保存在此浏览器。</p>
+      </ToolCard>
+      <ToolCard
+        id="prefs"
+        title="玻璃与壁纸"
+        close-label="关闭设置"
+        :open="openCard === 'prefs'"
+        @close="closeCard(true)"
+      >
         <div class="prefGroup">
           <label for="alpha">玻璃透明度 <output id="alphaValue" for="alpha"></output></label>
           <input id="alpha" type="range" min="20" max="95" value="76" />
@@ -188,7 +259,7 @@
         <div class="prefGroup">
           <label for="crop">壁纸取景 <output id="cropValue" for="crop"></output></label>
           <input id="crop" type="range" min="0" max="100" value="20" />
-          <button id="reset" type="button" title="恢复原始壁纸并重置玻璃、蒙版和取景参数">
+          <button id="reset" type="button" title="重置玻璃、蒙版和取景参数，保留当前壁纸">
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M3.5 4.5V10H9M4 10a8.5 8.5 0 1 1 1.6 7.7" /></svg
             >恢复默认设置
@@ -196,7 +267,7 @@
         </div>
         <p id="saveNotice" role="status" hidden>浏览器无法保存设置，当前页面仍可调整。</p>
         <a v-if="config.show_admin_addr" href="#/admin">管理后台</a>
-      </aside>
+      </ToolCard>
     </header>
     <main>
       <article class="glass" id="panel">
@@ -506,13 +577,15 @@
   />
 </template>
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useRetrieveFlow, useSendFlow, useSiteBackground } from '@/composables'
 import { readClipboardText } from '@/utils/clipboard'
 import { ROUTES } from '@/constants'
 import { mountGlass } from './appearance.js'
+import ToolCard from './ToolCard.vue'
+import { useWallpapers } from './wallpapers'
 import { wallpaperHue } from './palette'
 import Wallpaper from '@/components/Wallpaper.vue'
 import SideDrawer from '@/components/common/SideDrawer.vue'
@@ -538,8 +611,31 @@ provide('isDarkMode', dark)
 const keys = computed(() => Array.from(letters.value ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : '1234567890'))
 const tail = computed(() => (letters.value ? 2 : 1))
 const { backgroundUrl } = useSiteBackground()
-const localWallpaper = ref('')
-const wallpaper = computed(() => localWallpaper.value || backgroundUrl.value)
+type Card = 'pictures' | 'prefs'
+const openCard = ref<Card>()
+function toggleCard(card: Card) {
+  openCard.value = openCard.value === card ? undefined : card
+}
+function closeCard(focus = false) {
+  if (focus && openCard.value) {
+    root.value
+      ?.querySelector<HTMLButtonElement>(`[aria-controls="${openCard.value}"]`)
+      ?.focus({ preventScroll: true })
+  }
+  openCard.value = undefined
+}
+const pictures = reactive(
+  useWallpapers(
+    () => openCard.value === 'pictures',
+    () => closeCard(true),
+    (message) => appearance?.say(message)
+  )
+)
+const wallpaper = computed(() => pictures.src || (pictures.initialized ? backgroundUrl.value : ''))
+watch(
+  () => pictures.src,
+  (url) => appearance?.setCustom(!!url)
+)
 const hue = ref<number | null>(null)
 function resetWallpaper() {
   hue.value = null
@@ -733,15 +829,9 @@ function enter() {
   }
 }
 onMounted(() => {
-  appearance = mountGlass(
-    root.value!,
-    (url) => {
-      localWallpaper.value = url
-    },
-    (value: boolean) => {
-      dark.value = value
-    }
-  )
+  appearance = mountGlass(root.value!, closeCard, (value: boolean) => {
+    dark.value = value
+  })
   enter()
 })
 watch(() => route.fullPath, enter)

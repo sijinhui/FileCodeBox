@@ -673,7 +673,7 @@ textarea::placeholder {
   width: 100%;
   height: 50px;
 }
-#prefs,
+.toolCard,
 dialog {
   border-radius: 26px;
   padding: 18px 22px;
@@ -683,18 +683,104 @@ dialog {
   background: var(--pop);
   width: min(90vw, 352px);
 }
-#prefs {
+.toolCard {
   position: absolute;
   right: var(--edge);
   top: calc(100% - clamp(20px, 4vh, 46px) + 12px);
   width: min(92vw, 310px);
   padding-top: 10px;
   padding-bottom: 8px;
-}
-#prefs {
   max-height: calc(100dvh - 120px - env(safe-area-inset-top));
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+#pictures button {
+  border-radius: 12px;
+  font-size: 14px;
+}
+#pictures button:disabled {
+  cursor: default;
+}
+.pictureAction {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--plate);
+  margin-top: 6px;
+}
+.pictureAction small {
+  margin-left: auto;
+  color: var(--accent);
+}
+.historyTitle {
+  margin: 16px 0 4px;
+  min-height: 44px;
+  border-top: 1px solid var(--hair);
+  font-size: 14px;
+}
+.historyTitle button,
+.clearPictures {
+  color: var(--accent);
+  padding: 0 12px;
+}
+.historyTitle button {
+  margin-right: -12px;
+}
+.clearPictures {
+  width: 100%;
+  margin-top: 10px;
+}
+.pictureGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.pictureGrid button {
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--plate);
+}
+.pictureGrid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pictureGrid [aria-current='true'] {
+  box-shadow:
+    0 0 0 2px var(--pop),
+    0 0 0 4px var(--accent);
+}
+.pictureGrid span {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  color: white;
+  background: #151018bf;
+}
+.pictureGrid span svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.5;
+}
+#pictures p {
+  margin: 10px 0 8px;
+  font-size: 12px;
+  color: var(--sub);
+  opacity: 0.86;
+}
+@media (hover: hover) {
+  #pictures button:enabled:hover {
+    background: var(--lift);
+  }
+  .pictureGrid button:enabled:hover img {
+    opacity: 0.8;
+  }
 }
 #prefs .prefGroup {
   padding: 6px 0 14px;
@@ -779,12 +865,6 @@ dialog {
   background: var(--lift);
   font-weight: 650;
 }
-#prefs #closePrefs {
-  width: 44px;
-  margin-right: -12px;
-  color: var(--sub);
-  border-radius: 50%;
-}
 #prefs #reset {
   width: 100%;
   border-radius: 15px;
@@ -798,7 +878,7 @@ dialog {
   height: 17px;
 }
 @media (hover: hover) {
-  #prefs :is(#reset, #closePrefs):hover {
+  #prefs #reset:hover {
     background: var(--lift);
   }
 }
@@ -889,6 +969,7 @@ dialog h2 {
   color: var(--accent);
 }
 #toast {
+  z-index: 4;
   position: fixed;
   pointer-events: none;
   opacity: 0;
@@ -957,7 +1038,7 @@ dialog h2 {
     height: 18px;
     width: 18px;
   }
-  #prefs {
+  .toolCard {
     top: calc(100% + 9px);
     max-height: calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }

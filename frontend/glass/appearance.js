@@ -1,5 +1,5 @@
 import { mountLens } from './lens.js'
-export function mountGlass(body, setLocalWallpaper, onTheme) {
+export function mountGlass(body, closeCard, onTheme) {
   const controller = new AbortController()
   const { signal } = controller
   const $ = (id) => body.querySelector('#' + id),
@@ -10,19 +10,10 @@ export function mountGlass(body, setLocalWallpaper, onTheme) {
     clearTimeout(say.timer)
     say.timer = setTimeout(() => $('toast').classList.remove('on'), 2400)
   }
-  function settings(open) {
-    $('prefs').hidden = !open
-    $('adjust').setAttribute('aria-expanded', open)
-  }
-  $('adjust').onclick = () => settings($('prefs').hidden)
-  $('closePrefs').onclick = () => {
-    settings(false)
-    $('adjust').focus({ preventScroll: true })
-  }
   document.addEventListener(
     'pointerdown',
     (e) => {
-      if (!e.target.closest('#prefs,#adjust,#light')) settings(false)
+      if (!e.target.closest('.toolCard,.tools')) closeCard()
     },
     { signal }
   )
@@ -142,7 +133,7 @@ export function mountGlass(body, setLocalWallpaper, onTheme) {
     step(start)
   }
   function clean(on) {
-    settings(false)
+    closeCard()
     body.classList.toggle('clean', on)
     $('restore').hidden = !on
     $('toast').classList.remove('on')
@@ -153,8 +144,8 @@ export function mountGlass(body, setLocalWallpaper, onTheme) {
     'keydown',
     (e) => {
       if (e.key === 'Escape') {
+        closeCard(true)
         clean(false)
-        settings(false)
       }
     },
     { signal }
@@ -292,64 +283,31 @@ export function mountGlass(body, setLocalWallpaper, onTheme) {
     layout()
   }
   $('reset').onclick = () => {
-    // Cancel any wallpaper still decoding and release the old object URL.
-    wallpaperRequest++
-    const oldURL = lastURL
-    lastURL = null
-    custom = false
-    if (oldURL) {
-      setLocalWallpaper('')
-      URL.revokeObjectURL(oldURL)
-    }
     crops.portrait = crops.landscape = customCrop = null
     for (const name of ranges) $(name).value = $(name).defaultValue
     paint()
     readMasks()
     layout()
     savePreferences()
-    say('已恢复默认壁纸和显示参数')
-  }
-  $('pictureBtn').onclick = () => $('picturePick').click()
-  let lastURL,
-    wallpaperRequest = 0
-  $('picturePick').onchange = async (e) => {
-    const f = e.target.files[0]
-    if (!f) return
-    e.target.value = ''
-    const request = ++wallpaperRequest
-    const url = URL.createObjectURL(f),
-      check = new Image()
-    check.src = url
-    try {
-      await check.decode()
-    } catch {
-      URL.revokeObjectURL(url)
-      if (request === wallpaperRequest) say('无法显示这张图片')
-      return
-    }
-    if (request !== wallpaperRequest) {
-      URL.revokeObjectURL(url)
-      return
-    }
-    if (lastURL) URL.revokeObjectURL(lastURL)
-    lastURL = url
-    custom = true
-    customCrop = null
-    setLocalWallpaper(url)
-    layout()
+    say('已重置玻璃、蒙版和取景，壁纸保持不变')
   }
 
   $('helpBtn').onclick = () => {
-    settings(false)
+    closeCard()
     openSheet('使用帮助', [
       '在「发送」中选择文件或输入文本，设置有效期后生成取件码。请仅将取件码或链接发给收件人。',
       '在「取件」中输入或粘贴 5 位取件码，点击箭头提取。可展开屏幕键盘切换数字和字母。',
-      '右上角可以临时换用本地壁纸、调整玻璃和蒙版。外观偏好仅保存在此浏览器。'
+      '右上角的图片按钮可以更换壁纸、管理历史或还原官方壁纸。图片仅保存在此浏览器。恢复默认设置只重置玻璃、蒙版和取景。'
     ])
   }
   adapt()
   return {
     say,
+    setCustom(value) {
+      custom = value
+      customCrop = null
+      layout()
+    },
     resetWall,
     layout,
     showWall,
@@ -358,12 +316,10 @@ export function mountGlass(body, setLocalWallpaper, onTheme) {
       clean(false)
     },
     destroy() {
-      wallpaperRequest++
       controller.abort()
       clearTimeout(say.timer)
       cancelAnimationFrame(themeFrame)
       cancelAnimationFrame(springFrame)
-      if (lastURL) URL.revokeObjectURL(lastURL)
     }
   }
 }

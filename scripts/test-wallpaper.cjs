@@ -107,6 +107,49 @@ async function check(browser, theme, mobile) {
     await ext.dispose()
     await lens.waitFor()
   }
+  async function pictures() {
+    await page.locator('#pictureBtn').click()
+    await page.locator('#pictures').waitFor()
+  }
+  async function checkCards() {
+    const style = (selector) =>
+      page.locator(selector).evaluate((el) => {
+        const css = getComputedStyle(el)
+        const close = el.querySelector('button').getBoundingClientRect()
+        return [
+          css.width,
+          css.top,
+          css.right,
+          css.padding,
+          css.background,
+          css.backdropFilter,
+          css.border,
+          css.borderRadius,
+          css.boxShadow,
+          close.x,
+          close.y,
+          close.width,
+          close.height
+        ]
+      })
+    await page.click('#adjust')
+    const settings = await style('#prefs')
+    await pictures()
+    assert.ok(await page.locator('#prefs').isHidden())
+    assert.deepEqual(await style('#pictures'), settings)
+    await page.getByRole('button', { name: '关闭壁纸菜单' }).click()
+    assert.ok(await page.locator('#pictureBtn:focus').isVisible())
+    await pictures()
+    await page.click('#adjust')
+    assert.ok(await page.locator('#pictures').isHidden())
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('#adjust:focus').isVisible())
+  }
+  async function useOfficial() {
+    await pictures()
+    await page.getByRole('button', { name: '还原官方壁纸' }).click()
+    await page.locator('#pictureBtn[aria-disabled="false"]').waitFor()
+  }
   async function palette() {
     return page.evaluate(() => {
       const root = document.querySelector('.glass-root')
@@ -164,6 +207,7 @@ async function check(browser, theme, mobile) {
   if (theme === 'glass' && !mobile) await checkSpread()
   else assert.ok(await veil.isHidden())
   if (theme === 'glass') {
+    await checkCards()
     const dark = await palette()
     assert.equal(dark.hue, '195')
     if (!mobile) assert.equal(dark.line, dark.outline)
@@ -171,6 +215,7 @@ async function check(browser, theme, mobile) {
     assert.equal(await page.locator('#darkMask').inputValue(), '55')
     await page.locator('#light').click()
     await page.locator('.glass-root.is-light').waitFor()
+    await checkCards()
     const light = await palette()
     if (!mobile) assert.equal(light.line, light.outline)
     assert.notEqual(light.line, dark.line)
@@ -236,6 +281,27 @@ async function check(browser, theme, mobile) {
     assert.equal(await page.locator('#lightMask').inputValue(), '99')
     await page.locator('#reset').click()
     assert.equal(await page.locator('#lightMaskValue').textContent(), '100%')
+    assert.match(await large.getAttribute('src'), /^blob:/)
+    await open(original)
+    await page.waitForSelector('#wall[src^="blob:"]:visible')
+    assert.deepEqual(requests, [])
+    await pictures()
+    await page.getByRole('button', { name: '使用 local.svg' }).waitFor()
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '更换壁纸' }).click()
+    await (
+      await chooser
+    ).setFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('invalid') })
+    await page.locator('#toast.on').waitFor()
+    assert.equal(await page.locator('#toast').innerText(), '无法显示这张图片')
+    assert.match(await large.getAttribute('src'), /^blob:/)
+    await pictures()
+    await page.getByRole('button', { name: '使用 local.svg' }).waitFor()
+    assert.equal(await page.locator('.pictureGrid [aria-current="true"]').count(), 1)
+    await page.keyboard.press('Escape')
+    await page.locator('#pictures').waitFor({ state: 'hidden' })
+    await useOfficial()
+    await (await take(thumbnail)).fulfill(image)
     await small.waitFor()
     await (await take(original)).abort()
     await (await take(original)).abort()
@@ -253,6 +319,36 @@ async function check(browser, theme, mobile) {
     assert.equal(await large.getAttribute('crossorigin'), null)
     assert.ok(await lens.isHidden())
     await checkLocalLens()
+    await pictures()
+    const gallery = page.locator('.pictureGrid button')
+    await page.getByRole('button', { name: '使用 local.svg' }).click()
+    await page.waitForFunction(() => document.querySelector('#wall').naturalWidth === 960)
+    await open(original)
+    await page.waitForSelector('#wall[src^="blob:"]:visible')
+    assert.equal(await large.evaluate((el) => el.naturalWidth), 960)
+    await pictures()
+    await page.getByRole('button', { name: '管理', exact: true }).click()
+    assert.equal(await gallery.count(), 2)
+    const remove = page.getByRole('button', { name: '删除 local.svg' })
+    page.once('dialog', (dialog) => dialog.dismiss())
+    await remove.click()
+    assert.equal(await gallery.count(), 2)
+    page.once('dialog', (dialog) => dialog.accept())
+    await remove.click()
+    await (await take(thumbnail)).fulfill(image)
+    await (await take(original)).fulfill(image)
+    await large.waitFor()
+    assert.equal(await gallery.count(), 1)
+    await open(original)
+    await (await take(thumbnail)).fulfill(image)
+    await (await take(original)).fulfill(image)
+    await large.waitFor()
+    await pictures()
+    await page.getByRole('button', { name: '管理', exact: true }).click()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: '清空历史壁纸' }).click()
+    await page.getByText('还没有历史壁纸', { exact: false }).waitFor()
+    assert.equal(await gallery.count(), 0)
   }
 
   await open(random + '?x-oss-process=' + crop)
@@ -285,6 +381,23 @@ async function check(browser, theme, mobile) {
   await open(signed)
   await large.waitFor()
   assert.deepEqual(requests, [signed])
+  if (theme === 'glass') {
+    await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
+    await open(signed)
+    await large.waitFor()
+    await pictures()
+    await page.getByText('无法读取壁纸历史', { exact: false }).waitFor()
+    await page.locator('#picturePick').setInputFiles({
+      name: 'temporary.svg',
+      mimeType: image.contentType,
+      buffer: Buffer.from(image.body)
+    })
+    await page.waitForSelector('#wall[src^="blob:"]:visible')
+    assert.match(await page.locator('#toast').innerText(), /仅在当前页面生效/)
+    await open(signed)
+    await large.waitFor()
+    assert.equal(await large.getAttribute('src'), signed)
+  }
   assert.deepEqual(errors, [])
   await page.close()
   console.log(theme, mobile ? 'mobile send' : 'desktop retrieve', 'OK')
