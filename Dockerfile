@@ -34,12 +34,16 @@ RUN git clone --filter=blob:none --no-checkout https://github.com/vastsa/FileCod
     npm install --legacy-peer-deps && \
     npm run build
 
+# 仅在构建阶段使用 ImageMagick 生成标签页和安装图标。
+RUN apk add --no-cache imagemagick
+
 # 构建独立的浮光主题，复用 2024 的上传、取件、记录和管理后台。
 COPY frontend/ /build/glass/
 RUN cd /build/fronted-2024 && \
     node /build/glass/install.mjs . && \
     pnpm run check:architecture && pnpm run type-check && \
     VITE_GIT_COMMIT="$(git rev-parse HEAD)" pnpm exec vite build --outDir /build/FileCodeBox/themes/glass --emptyOutDir
+RUN node /build/glass/icons.mjs /build/fronted-2023/dist /build/FileCodeBox/themes/2024 /build/FileCodeBox/themes/glass
 
 FROM scratch AS themes
 COPY --from=frontend-builder /build/FileCodeBox/themes/2024 /2024

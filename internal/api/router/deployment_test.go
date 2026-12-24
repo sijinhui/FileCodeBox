@@ -3,8 +3,11 @@ package router_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"image/png"
 	"io"
+	"io/fs"
 	"mime/multipart"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"filecodebox"
+	"filecodebox/internal/config"
 	"filecodebox/internal/model"
 	"filecodebox/internal/service"
 	"filecodebox/internal/storage"
@@ -88,6 +93,61 @@ func TestDeploymentPrefixesSetupAssetsAndPublicConfiguration(t *testing.T) {
 			head := deploymentRequest(a, "HEAD", prefix, "text/html")
 			if head.Code != 200 || head.Body.Len() != 0 {
 				t.Fatal("HEAD returned body")
+			}
+		})
+	}
+}
+
+func TestBuiltThemeIcons(t *testing.T) {
+	if _, err := fs.Stat(assets.Themes, config.DefaultTheme+"/index.html"); err != nil {
+		t.Skip("run make frontend to test the built themes")
+	}
+	app := newUploadHTTPAppAt(t, "/box/", nil)
+	for _, theme := range config.Themes() {
+		t.Run(theme.Name, func(t *testing.T) {
+			if _, err := app.cfg.Update(map[string]any{"themes_select": theme.Key}); err != nil {
+				t.Fatal(err)
+			}
+			page := deploymentRequest(app, "GET", "/box/", "text/html").Body.String()
+			icon := regexp.MustCompile(`rel="icon" href="data:image/png;base64,([^"]+)"`).FindStringSubmatch(page)
+			if icon == nil || strings.Contains(page, "logo_small.png") {
+				t.Fatal("expected an inline favicon without a separate logo request")
+			}
+			small, err := png.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(icon[1])))
+			if err != nil || small.Width != 32 || small.Height != 32 {
+				t.Fatalf("invalid favicon: %v %v", small, err)
+			}
+			if theme.Key == "themes/2023" {
+				return // The legacy theme has no web app manifest.
+			}
+			manifestURL, _ := url.Parse("https://example.org/box/assets/manifest.json")
+			if !strings.Contains(page, `rel="manifest" href="`+manifestURL.Path+`"`) {
+				t.Fatal("missing manifest under deployment prefix")
+			}
+			res := deploymentRequest(app, "GET", manifestURL.Path, "*/*")
+			var manifest struct {
+				StartURL string `json:"start_url"`
+				Icons    []struct{ Src, Sizes, Type string }
+			}
+			if err := json.Unmarshal(res.Body.Bytes(), &manifest); err != nil || len(manifest.Icons) != 1 {
+				t.Fatalf("invalid manifest: %s", res.Body)
+			}
+			start, err := manifestURL.Parse(manifest.StartURL)
+			if err != nil || start.Path != "/box/" {
+				t.Fatalf("unexpected start URL %q", manifest.StartURL)
+			}
+			entry := manifest.Icons[0]
+			src, err := manifestURL.Parse(entry.Src)
+			if err != nil || src.Query().Get("image_process") != "format,webp" || entry.Type != "" || entry.Sizes != "512x512" {
+				t.Fatalf("invalid ESA icon entry: %+v", entry)
+			}
+			image := deploymentRequest(app, "GET", src.RequestURI(), "image/webp,image/*")
+			if image.Header().Get("Content-Type") != "image/png" || !strings.Contains(image.Header().Get("Cache-Control"), "immutable") {
+				t.Fatalf("expected cacheable PNG at origin: %d %v", image.Code, image.Header())
+			}
+			large, err := png.DecodeConfig(image.Body)
+			if err != nil || large.Width != 512 || large.Height != 512 {
+				t.Fatalf("invalid install icon: %v %v", large, err)
 			}
 		})
 	}
