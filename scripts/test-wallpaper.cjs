@@ -111,7 +111,7 @@ async function check(browser, theme, mobile) {
     return page.evaluate(() => {
       const root = document.querySelector('.glass-root')
       const button = getComputedStyle(document.querySelector('#fetch'))
-      document.querySelector('#pin').focus()
+      document.querySelector('#code input').focus()
       return {
         hue: root.style.getPropertyValue('--wall-hue'),
         line: getComputedStyle(document.querySelector('#take'), '::after').backgroundColor,

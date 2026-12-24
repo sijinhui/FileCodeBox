@@ -223,8 +223,8 @@
           <div class="entry">
             <label class="code" id="code"
               ><input
-                ref="pin"
-                id="pin"
+                ref="pickupInput"
+                type="text"
                 :readonly="isWorking"
                 :value="code"
                 @input="typeCode"
@@ -232,7 +232,10 @@
                 @keydown.enter.prevent="retrieve"
                 :inputmode="padOpen ? 'none' : 'text'"
                 maxlength="5"
-                autocomplete="one-time-code"
+                autocomplete="off"
+                data-1p-ignore="true"
+                data-bwignore="true"
+                data-lpignore="true"
                 autocapitalize="characters"
                 aria-label="5 位取件码"
                 spellcheck="false"
@@ -486,7 +489,7 @@ const route = useRoute(),
   router = useRouter()
 const sending = computed(() => route.path === ROUTES.SEND)
 const root = ref<HTMLElement>(),
-  pin = ref<HTMLInputElement>(),
+  pickupInput = ref<HTMLInputElement>(),
   fileInput = ref<HTMLInputElement>()
 const padOpen = ref(false),
   letters = ref(false),
@@ -582,14 +585,14 @@ async function clipboard() {
     insertCode(await readClipboardText())
   } catch {
     appearance?.say('请在输入框内粘贴取件码')
-    pin.value?.focus()
+    pickupInput.value?.focus()
   }
 }
 function retrieve() {
   if (isWorking.value) return
   if (code.value.length !== 5) {
     appearance?.say('请输入完整的 5 位取件码')
-    pin.value?.focus()
+    pickupInput.value?.focus()
     return
   }
   void submitCode()

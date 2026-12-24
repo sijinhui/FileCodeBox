@@ -13,6 +13,13 @@ function patch(file, pairs) {
   }
   writeFileSync(path,source)
 }
+// A pickup code is not a login OTP. Keep password managers out of the 2024 pickup form.
+patch('components/common/RetrieveForm.vue', [
+  ['autocomplete="one-time-code"', `autocomplete="off"
+        data-1p-ignore="true"
+        data-bwignore="true"
+        data-lpignore="true"`]
+])
 const runtime="import { passkeyOrigin } from '@/passkeys/client'\n"
 patch('router/index.ts',[
   ["import { createRouter",runtime+"import { createRouter"],
