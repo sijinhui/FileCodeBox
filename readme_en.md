@@ -41,6 +41,8 @@ The Go backend adapts [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoo
 
 [64 MiB deployment and benchmark results (Chinese)](MEMORY.md)
 
+For passwordless administration, back up the database and set `FCB_PASSKEY_ORIGIN` to the exact HTTPS origin. This disables password login and revokes existing administrator tokens. Run `docker exec filecodebox filecodebox admin recover` on the host, enter the ten-minute code at `/#/admin/recovery`, and save the ten offline recovery codes. Enroll a backup passkey at `/#/admin/security`. [Recovery guide in Chinese](docs/guide/passkeys.md)
+
 ## MCP for AI clients
 
 FileCodeBox supports **MCP over Streamable HTTP**, allowing compatible AI clients to create text and file shares. Use `http://<your-server>:12345/mcp` (or `http://localhost:12345/mcp` for a local instance). No token is required by default. The available tools are `share_text` and `share_file`. If guest uploads are disabled or MCP token validation is enabled, configure `Authorization: Bearer <admin token>` in the client.

@@ -22,7 +22,6 @@ import (
 	"filecodebox/internal/memory"
 	"filecodebox/internal/service"
 	"filecodebox/internal/storage"
-	"filecodebox/pkg/token"
 	"filecodebox/pkg/validator"
 	"gorm.io/gorm"
 )
@@ -147,7 +146,7 @@ func Handler(db *gorm.DB, manager *config.ConfigManager, driver storage.Driver) 
 			cfg = manager.Get()
 			if cfg.MCPRequireToken != 0 || cfg.OpenUpload != 1 {
 				raw, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
-				claims, err := token.VerifyAdminToken(strings.TrimSpace(raw), cfg.JWTSecret, cfg.AdminToken)
+				claims, err := cfg.VerifyAdmin(strings.TrimSpace(raw))
 				if !ok || err != nil || !claims.IsAdmin {
 					fail(401, -32001, "未授权或授权校验失败")
 					return

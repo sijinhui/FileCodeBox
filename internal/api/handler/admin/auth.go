@@ -6,16 +6,20 @@ import (
 
 	"filecodebox/internal/api/middleware"
 	"filecodebox/internal/config"
+	"filecodebox/internal/passkey"
 	"filecodebox/internal/service"
 	"filecodebox/pkg/hash"
 	"filecodebox/pkg/response"
 	"filecodebox/pkg/token"
 
 	"filecodebox/internal/api/httpx"
+	wa "github.com/go-webauthn/webauthn/webauthn"
 	"gorm.io/gorm"
 )
 
 type AuthHandler struct {
+	rp     *wa.WebAuthn
+	flows  ceremonies
 	db     *gorm.DB
 	cfgMgr *config.ConfigManager
 }
@@ -30,6 +34,10 @@ type LoginRequest struct {
 
 // Login 处理 POST /admin/login 管理员密码登录
 func (h *AuthHandler) Login(c *httpx.Context) {
+	if h.cfgMgr.Get().Passkeys != nil {
+		c.JSON(403, response.Error(403, "已禁用密码登录，请使用通行密钥"))
+		return
+	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10)
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -110,5 +118,24 @@ func (h *AuthHandler) Verify(c *httpx.Context) {
 
 // Logout 处理 POST /admin/logout 退出管理员登录
 func (h *AuthHandler) Logout(c *httpx.Context) {
+	if h.cfgMgr.Get().Passkeys != nil {
+		if err := h.mutate(func(cfg *config.DynamicConfig, _ *gorm.DB) error {
+			delete(cfg.Passkeys.Sessions, passkey.Digest(bearer(c)))
+			return nil
+		}); err != nil {
+			c.JSON(500, response.Error(500, "无法注销会话"))
+			return
+		}
+	}
 	c.JSON(http.StatusOK, response.Success(httpx.H{"ok": true}))
+}
+
+func (h *AuthHandler) ConfigurePasskeys() error {
+	a := h.cfgMgr.Get().Passkeys
+	if a == nil {
+		return nil
+	}
+	rp, err := a.RelyingParty()
+	h.rp = rp
+	return err
 }

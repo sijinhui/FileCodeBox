@@ -27,6 +27,7 @@ const (
 // GetAdminConfig 获取后台展示的系统配置字典（脱敏 admin_token，移除内部 jwt_secret）
 func GetAdminConfig(cfgMgr *config.ConfigManager) (map[string]interface{}, error) {
 	cfg := cfgMgr.Get()
+	cfg.Passkeys = nil
 	dataBytes, err := json.Marshal(cfg)
 	if err != nil {
 		return nil, err
@@ -49,8 +50,17 @@ func GetAdminConfig(cfgMgr *config.ConfigManager) (map[string]interface{}, error
 func UpdateAdminConfig(db *gorm.DB, cfgMgr *config.ConfigManager, patch map[string]interface{}) error {
 	patch = maps.Clone(patch)
 	delete(patch, "themes_choices")
-	delete(patch, "jwt_secret")
-	delete(patch, "storage_id")
+	for field, v := range patch {
+		if strings.EqualFold(field, "jwt_secret") || strings.EqualFold(field, "storage_id") {
+			delete(patch, field)
+		}
+		if strings.EqualFold(field, "admin_token") && cfgMgr.Get().Passkeys != nil {
+			if v != nil && v != "" {
+				return fmt.Errorf("无密码模式下禁止设置密码")
+			}
+			delete(patch, field)
+		}
+	}
 
 	for _, key := range []string{"enable_chunk", "error_count", "error_minute", "login_count", "login_minute", "max_save_seconds", "onedrive_proxy", "open_upload", "mcp_require_token", "s3_proxy", "server_port", "server_workers", "show_admin_addr", "upload_count", "upload_minute", "upload_size", "webdav_proxy", "chunk_expire_hours"} {
 		if v, ok := patch[key]; ok {

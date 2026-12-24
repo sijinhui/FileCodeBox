@@ -188,6 +188,13 @@ func SetupRouter(
 	loginLimit := middleware.LimitMiddleware("login", cfgMgr)
 
 	authHandler := admin.NewAuthHandler(db, cfgMgr)
+	if err := authHandler.ConfigurePasskeys(); err != nil {
+		return err
+	}
+	keys := app.Group("/admin/passkeys", authHandler.PasskeyGuard)
+	keys.GET("", adminAuth, authHandler.PasskeyList)
+	keys.POST("/begin", loginLimit, middleware.RequestLimitMiddleware("passkey_begin", 45, time.Minute), authHandler.Begin)
+	keys.POST("/finish", loginLimit, middleware.RequestLimitMiddleware("passkey_finish", 45, time.Minute), authHandler.Finish)
 	dashboardHandler := admin.NewDashboardHandler(db, cfgMgr, startTime)
 	adminConfigHandler := admin.NewConfigHandler(db, cfgMgr)
 	localHandler := admin.NewLocalHandler(db, cfgMgr, localRoot)

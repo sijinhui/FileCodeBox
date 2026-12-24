@@ -8,7 +8,6 @@ import (
 	"filecodebox/internal/config"
 	"filecodebox/internal/service"
 	"filecodebox/pkg/response"
-	"filecodebox/pkg/token"
 
 	"filecodebox/internal/api/httpx"
 	"gorm.io/gorm"
@@ -68,7 +67,7 @@ func RequireAdminAuth(cfgMgr *config.ConfigManager) httpx.HandlerFunc {
 
 		cfg := cfgMgr.Get()
 		tokenStr := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
-		claims, err := token.VerifyAdminToken(tokenStr, cfg.JWTSecret, cfg.AdminToken)
+		claims, err := cfg.VerifyAdmin(tokenStr)
 		if err != nil || !claims.IsAdmin {
 			c.AbortWithStatusJSON(401, response.Envelope{
 				Code:    401,

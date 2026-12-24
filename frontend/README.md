@@ -9,6 +9,7 @@ root="$PWD"
 checkout="$(mktemp -d)/frontend"
 git clone https://github.com/vastsa/FileCodeBoxFronted.git "$checkout"
 git -C "$checkout" checkout --detach "$(sed -n 's/^ARG FRONTEND_2024_REF=//p' Dockerfile | head -1)"
+node frontend/passkey.mjs "$checkout"
 node frontend/install.mjs "$checkout"
 cd "$checkout"
 pnpm install --frozen-lockfile --prod=false

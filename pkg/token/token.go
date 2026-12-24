@@ -75,6 +75,7 @@ func CreateAdminToken(secret string, expiresInSeconds int, adminTokens ...string
 		Username:   "admin",
 		TokenGuard: guard,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        rand.Text(),
 			ExpiresAt: jwt.NewNumericDate(exp),
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),

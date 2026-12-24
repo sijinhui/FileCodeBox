@@ -11,6 +11,8 @@ services:
       - "12345:12345"
     environment:
       - APP_ENV=production
+      # 首次启用前备份数据并确认可以通过 SSH 执行 admin recover。
+      # - FCB_PASSKEY_ORIGIN=https://files.example.com
       - LOG_LEVEL=warning
       - ACCESS_LOG=false
     logging:

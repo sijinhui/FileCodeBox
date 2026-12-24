@@ -48,6 +48,12 @@ func main() {
 	}
 
 	memory.Configure()
+	if flag.NArg() != 0 {
+		if err := adminCommand(flag.Args(), configPath); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	// 1. 加载静态启动配置
 	staticCfg, err := config.LoadStaticConfig(configPath)
 	if err != nil {
@@ -79,6 +85,9 @@ func main() {
 		log.Fatalf("[FATAL] 加载动态系统配置失败: %v", err)
 	}
 
+	if err := dynCfg.EnablePasskeys(os.Getenv("FCB_PASSKEY_ORIGIN")); err != nil {
+		log.Fatal(err)
+	}
 	// 确保 JWTSecret 已初始化
 	if err := repository.EnsureJWTSecret(db, dynCfg, staticCfg.Security.JWTSecret); err != nil {
 		log.Fatalf("[FATAL] 初始化签名密钥失败: %v", err)

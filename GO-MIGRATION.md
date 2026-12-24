@@ -1,5 +1,7 @@
 # Go 后端部署与升级
 
+如需无密码模式，请先阅读[通行密钥启用与恢复指南](docs/guide/passkeys.md)。下文的密码初始化与原密码登录只适用于未启用该模式的实例。
+
 ## 启动
 
 在仓库根目录运行 `docker compose up -d --build`。Compose 使用本分支构建的镜像和原来的 `fcb-data` 卷。访问 `http://localhost:12345`，首次安装时在 `/setup` 设置管理员密码。后台地址为 `/#/admin`。

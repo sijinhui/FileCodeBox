@@ -2,6 +2,8 @@
 
 FileCodeBox 提供 **Model Context Protocol (MCP)** 接口，支持通过 Streamable HTTP 让兼容的 AI 客户端创建文本或文件分享。
 
+使用[通行密钥](passkeys.md)时，可在「账号安全」复制当前管理员会话令牌。该会话退出、过期或被撤销后，请更新客户端凭据。
+
 ## 连接配置
 
 在 MCP 客户端添加远程 HTTP 服务：

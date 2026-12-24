@@ -12,11 +12,15 @@ RUN npm install --global pnpm@9.15.9
 
 WORKDIR /build
 
+COPY frontend/passkey.mjs /build/auth/passkey.mjs
+COPY frontend/passkeys/ /build/auth/passkeys/
+
 # 克隆并构建固定版本的 2024 主题
 RUN git clone --filter=blob:none --no-checkout https://github.com/vastsa/FileCodeBoxFronted.git /build/fronted-2024 && \
     cd /build/fronted-2024 && \
     git fetch --depth 1 origin "${FRONTEND_2024_REF}" && \
     git checkout --detach FETCH_HEAD && \
+    node /build/auth/passkey.mjs . && \
     pnpm install --frozen-lockfile --prod=false && \
     VITE_GIT_COMMIT="$(git rev-parse HEAD)" pnpm run build
 

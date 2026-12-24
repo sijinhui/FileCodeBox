@@ -67,7 +67,11 @@ func RegisterStaticAndSPA(engine *httpx.Engine, db *gorm.DB, cfgMgr *config.Conf
 	// 2. 首页渲染逻辑 (注入站点配置与 SEO 元数据)
 	renderIndex := func(c *httpx.Context) {
 		cfg := cfgMgr.Get()
-		indexHTML := indexes[cfg.ThemesSelect]
+		theme := cfg.ThemesSelect
+		if cfg.Passkeys != nil && theme == "themes/2023" && c.Query("admin_ui") == "1" {
+			theme = config.DefaultTheme
+		}
+		indexHTML := indexes[theme]
 		if len(indexHTML) == 0 {
 			c.String(http.StatusServiceUnavailable, "当前主题未构建。请先执行 make frontend，再重新编译后端。")
 			return
@@ -84,8 +88,32 @@ func RegisterStaticAndSPA(engine *httpx.Engine, db *gorm.DB, cfgMgr *config.Conf
 		).Replace(indexHTML)
 		// Relative Vite assets need their base before the browser encounters
 		// any resource. JSON encoding escapes HTML metacharacters in values.
-		runtime, _ := json.Marshal(map[string]string{"base_path": basePath, "site_url": cfg.SiteURL})
+		settings := map[string]string{"base_path": basePath, "site_url": cfg.SiteURL}
+		if cfg.Passkeys != nil {
+			settings["passkey_origin"] = cfg.Passkeys.Origin
+			c.Header("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
+			c.Header("Referrer-Policy", "no-referrer")
+		}
+		runtime, _ := json.Marshal(settings)
 		head := `<head><base href="` + html.EscapeString(basePath) + `"><script>window.__FILECODEBOX__=` + string(runtime) + `;</script>`
+		if cfg.Passkeys != nil {
+			head += `<script>try{localStorage.removeItem("adminPassword")}catch{}</script>`
+			// The legacy theme has no WebAuthn UI. Serve its guest routes
+			// unchanged and switch only the administrator routes to 2024.
+			if cfg.ThemesSelect == "themes/2023" {
+				head += `<script>(()=>{function sync(){
+     const admin=/^#\/(admin|login)([/?]|$)/.test(location.hash)
+     const url=new URL(location.href)
+     if(admin===` + strconv.FormatBool(theme == config.DefaultTheme) + `)return
+     if(admin)url.searchParams.set("admin_ui","1");else url.searchParams.delete("admin_ui")
+     if(url.href===location.href)location.reload();else location.replace(url.href)
+    }addEventListener("hashchange",sync)
+    for(const name of ["pushState","replaceState"]){
+     const original=history[name]
+     history[name]=function(...args){original.apply(this,args);sync()}
+    }sync()})()</script>`
+			}
+		}
 		rendered = strings.Replace(rendered, "<head>", head, 1)
 		c.Header("Cache-Control", "no-cache")
 		sendStatic(c, "text/html; charset=utf-8", []byte(rendered))

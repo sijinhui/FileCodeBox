@@ -6,8 +6,11 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
+
+	"filecodebox/internal/passkey"
 
 	"gopkg.in/yaml.v3"
 )
@@ -116,6 +119,9 @@ func LoadStaticConfig(path string) (*StaticConfig, error) {
 
 // DynamicConfig 动态业务配置结构体，完全对齐 Python 原版 core/settings.py
 type DynamicConfig struct {
+	// Published accounts are immutable. Only auth handlers may replace a copy.
+	Passkeys *passkey.Account `json:"passkeys,omitempty"`
+
 	StorageID          string   `json:"storage_id,omitempty"`
 	FileStorage        string   `json:"file_storage"`
 	StoragePath        string   `json:"storage_path"`
@@ -281,7 +287,7 @@ func NewConfigManager(initial *DynamicConfig) *ConfigManager {
 	return m
 }
 
-// Clone 返回独立快照，调用者修改切片不会影响正在服务的配置。
+// Clone 复制可修改的配置，通行密钥账户按只读快照共享。
 func (c DynamicConfig) Clone() DynamicConfig {
 	c.AllowedFileTypes = append([]string(nil), c.AllowedFileTypes...)
 	c.ExpireStyle = append([]string(nil), c.ExpireStyle...)
@@ -329,6 +335,12 @@ func (m *ConfigManager) UpdatePersisted(patch map[string]interface{}, persist fu
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	// Authentication state can only be changed by a trusted mutation callback.
+	for field := range patch {
+		if strings.EqualFold(field, "passkeys") || (m.cfg.Load().Passkeys != nil && strings.EqualFold(field, "admin_token")) {
+			return nil, fmt.Errorf("禁止通过配置修改认证信息")
+		}
+	}
 	patchBytes, err := json.Marshal(patch)
 	if err != nil {
 		return nil, err
@@ -393,6 +405,9 @@ func (m *ConfigManager) UpdatePersisted(patch map[string]interface{}, persist fu
 
 // IsInitialized 判断系统是否已经完成初次安装向导初始化
 func (c *DynamicConfig) IsInitialized() bool {
+	if c.Passkeys != nil {
+		return true
+	}
 	if c.AdminToken == "" {
 		return false
 	}

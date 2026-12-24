@@ -61,7 +61,7 @@ func attachUploadPolicy(c *httpx.Context, db *gorm.DB, cfgMgr *config.ConfigMana
 			return nil
 		}
 		if strings.HasPrefix(authorization, "Bearer ") {
-			claims, err := token.VerifyAdminToken(strings.TrimSpace(strings.TrimPrefix(authorization, "Bearer ")), cfg.JWTSecret, cfg.AdminToken)
+			claims, err := cfg.VerifyAdmin(strings.TrimSpace(strings.TrimPrefix(authorization, "Bearer ")))
 			if err == nil && claims.IsAdmin {
 				return nil
 			}
