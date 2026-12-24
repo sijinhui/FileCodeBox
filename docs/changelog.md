@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.13.0](https://github.com/sijinhui/FileCodeBox/compare/v2.12.0...v2.13.0) (2026-12-24)
+
+
+### Features
+
+* **theme:** progressively reveal OSS wallpapers and soften Glass title shadows ([a036905](https://github.com/sijinhui/FileCodeBox/commit/a036905a7015cc62988c043f63ca7cd27c85d3c5))
+
+
+### Bug Fixes
+
+* **theme:** match wallpaper previews to the configured OSS crop ([70f70dd](https://github.com/sijinhui/FileCodeBox/commit/70f70dd4cda3e925fbde809addb604c7246f6a35))
+
 ## [2.12.0](https://github.com/sijinhui/FileCodeBox/compare/v2.11.0...v2.12.0) (2026-12-24)
 
 
