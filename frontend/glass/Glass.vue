@@ -81,8 +81,14 @@
         />
       </symbol>
     </svg>
-    <div class="scene">
-      <img id="wall" hidden alt="" />
+    <div class="scene" :class="{ 'default-background': !wallpaper }">
+      <Wallpaper
+        :src="wallpaper"
+        glass
+        @reset="appearance?.resetWall()"
+        @ready="appearance?.layout()"
+        @revealed="appearance?.showWall()"
+      />
       <div class="shade"></div>
     </div>
     <header>
@@ -168,7 +174,7 @@
             type="range"
             min="0"
             max="100"
-            value="80"
+            value="100"
           />
           <p>数值越高，壁纸越接近原图。</p>
         </div>
@@ -459,6 +465,7 @@ import { useRetrieveFlow, useSendFlow, useSiteBackground } from '@/composables'
 import { readClipboardText } from '@/utils/clipboard'
 import { ROUTES } from '@/constants'
 import { mountGlass } from './appearance.js'
+import Wallpaper from '@/components/Wallpaper.vue'
 import SideDrawer from '@/components/common/SideDrawer.vue'
 import FileDetailModal from '@/components/common/FileDetailModal.vue'
 import FileRecordList from '@/components/common/FileRecordList.vue'
@@ -481,6 +488,8 @@ provide('isDarkMode', dark)
 const keys = computed(() => Array.from(letters.value ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : '1234567890'))
 const tail = computed(() => (letters.value ? 2 : 1))
 const { backgroundUrl } = useSiteBackground()
+const localWallpaper = ref('')
+const wallpaper = computed(() => localWallpaper.value || backgroundUrl.value)
 const {
   code,
   isWorking,
@@ -614,12 +623,17 @@ function enter() {
   }
 }
 onMounted(() => {
-  appearance = mountGlass(root.value!, backgroundUrl.value, (value: boolean) => {
-    dark.value = value
-  })
+  appearance = mountGlass(
+    root.value!,
+    (url) => {
+      localWallpaper.value = url
+    },
+    (value: boolean) => {
+      dark.value = value
+    }
+  )
   enter()
 })
-watch(backgroundUrl, (url) => appearance?.background(url))
 watch(() => route.fullPath, enter)
 onUnmounted(() => appearance?.destroy())
 </script>

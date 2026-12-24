@@ -1,0 +1,199 @@
+// Run after building both themes. All requests, including OSS, are intercepted.
+const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { chromium } = require('playwright')
+
+const root = process.argv[2] || 'themes'
+const site = 'http://localhost:12345'
+const random = 'https://img.xiaosi.cc/random'
+const original = 'https://oss.xiaosi.cc/images/test.png'
+const thumbnail =
+  original + '?x-oss-process=image/resize,l_160/blur,r_3,s_2/format,webp/quality,Q_65'
+const image = {
+  contentType: 'image/svg+xml',
+  headers: { 'Access-Control-Allow-Origin': '*' },
+  body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#358391"/></svg>'
+}
+
+async function check(browser, theme, mobile) {
+  const page = await browser.newPage({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    reducedMotion: mobile ? 'reduce' : 'no-preference'
+  })
+  page.setDefaultTimeout(5000)
+  const errors = []
+  const requests = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  let background = random
+  const pending = []
+  async function take(url) {
+    for (let attempt = 0; attempt < 250; attempt++) {
+      const i = pending.findIndex((route) => route.request().url() === url)
+      if (i >= 0) return pending.splice(i, 1)[0]
+      await page.waitForTimeout(20)
+    }
+    assert.fail('Missing request ' + url + ' in ' + requests)
+  }
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.origin === site) {
+      if (url.pathname === '/') {
+        const html = readFileSync(join(root, theme, 'index.html'), 'utf8')
+        return route.fulfill({
+          contentType: 'text/html',
+          body: html.replace('{{background}}', background)
+        })
+      }
+      if (url.pathname === '/api/v1/config') {
+        const config = { name: 'Test', background, expire_style: ['day'], open_upload: 1 }
+        return route.fulfill({ json: { code: 200, detail: { config, meta: {} } } })
+      }
+      if (url.pathname.startsWith('/assets/'))
+        return route.fulfill({ path: join(root, theme, url.pathname) })
+      return route.fulfill({ status: 404 })
+    }
+    requests.push(url.href)
+    if (url.href === random + '?format=json') {
+      return route.fulfill({ json: { url: original }, headers: image.headers })
+    }
+    if (url.href === thumbnail || url.href === original) return pending.push(route)
+    return route.fulfill(image)
+  })
+  const small = page.locator('.wallpaper .preview')
+  const large = page.locator('.wallpaper img:last-child')
+  const layers = page.locator('.wallpaper-images')
+  const veil = page.locator('.wallpaper .veil')
+  async function checkSpread() {
+    const { origin, mask, center } = await veil.evaluate((el) => {
+      const panel = document.querySelector('#panel')?.getBoundingClientRect()
+      const area = el.getBoundingClientRect()
+      return {
+        origin: el.style.getPropertyValue('--origin').split(' ').map(parseFloat),
+        mask: getComputedStyle(el).maskImage,
+        center: panel && [
+          ((panel.left + panel.width / 2 - area.left) / area.width) * 100,
+          ((panel.top + panel.height / 2 - area.top) / area.height) * 100
+        ]
+      }
+    })
+    assert.match(mask, /radial-gradient/)
+    assert.ok(center.every((v, i) => Math.abs(origin[i] - v) < 0.01))
+    const timing = await veil.evaluate((el) => el.getAnimations()[0].effect.getTiming())
+    assert.equal(timing.delay, 110)
+    assert.equal(timing.delay + timing.duration, 450)
+    assert.equal(timing.fill, 'backwards')
+    assert.equal(await layers.evaluate((el) => el.getAnimations().length), 1)
+  }
+  let visit = 0
+  async function open(src) {
+    requests.length = 0
+    background = src
+    await page.goto(site + '/?visit=' + ++visit + (mobile ? '#/send' : '#/'), {
+      waitUntil: 'domcontentloaded'
+    })
+    await page.locator('.wallpaper').waitFor()
+  }
+
+  await open(random)
+  const base = await page.locator('.wallpaper').evaluate((el) => getComputedStyle(el).backgroundImage)
+  const colours = [...base.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)]
+  assert.ok(colours.length && colours.every(([, r, g, b]) => r === g && g === b), base)
+  await (await take(thumbnail)).fulfill(image)
+  await small.waitFor()
+  assert.equal(await large.isHidden(), true)
+  assert.equal(await small.getAttribute('src'), thumbnail)
+  if (theme === 'glass' && !mobile) await checkSpread()
+  else assert.ok(await veil.isHidden())
+  if (theme === 'glass') {
+    assert.equal(await page.locator('#lightMask').inputValue(), '100')
+    assert.equal(await page.locator('#darkMask').inputValue(), '55')
+    await page.locator('#light').click()
+    await page.locator('.glass-root.is-light').waitFor()
+    await page.locator('#crop').evaluate((el) => {
+      el.value = 25
+      el.dispatchEvent(new Event('input'))
+    })
+    assert.equal(await small.evaluate((el) => getComputedStyle(el).objectPosition), '25% 25%')
+  }
+  await (await take(original)).fulfill(image)
+  await large.waitFor()
+  await small.waitFor({ state: 'hidden' })
+  await veil.waitFor({ state: 'hidden' })
+  assert.deepEqual(requests.sort(), [random + '?format=json', thumbnail, original].sort())
+  assert.equal(await large.evaluate((el) => el.naturalWidth), 960)
+  if (theme === 'glass') {
+    assert.ok(
+      await large.evaluate((el) => Math.abs(el.offsetLeft - (innerWidth - el.width) * 0.25) < 1)
+    )
+  }
+
+  if (mobile) await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(original)
+  if (theme === 'glass') {
+    const mask = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--wallpaper-mask')
+    )
+    assert.match(mask, /255 255 255 \/ 0%/, 'Light mode should start without a white overlay')
+  }
+  const late = await take(thumbnail)
+  await (await take(original)).fulfill(image)
+  await large.waitFor()
+  if (theme === 'glass') await checkSpread()
+  await late.fulfill(image)
+  assert.equal(await small.isHidden(), true)
+
+  await open(original)
+  await (await take(thumbnail)).abort()
+  await (await take(original)).fulfill(image)
+  await large.waitFor()
+  assert.equal(await small.isHidden(), true)
+
+  if (theme === 'glass') {
+    await open(original)
+    await (await take(thumbnail)).fulfill(image)
+    await small.waitFor()
+    const stale = await take(original)
+    await page.locator('#picturePick').setInputFiles({
+      name: 'local.svg',
+      mimeType: image.contentType,
+      buffer: Buffer.from(image.body)
+    })
+    await page.waitForSelector('#wall[src^="blob:"]:visible')
+    await stale.fulfill(image)
+    await page.locator('#adjust').click()
+    assert.match(await large.getAttribute('src'), /^blob:/)
+    await page.locator('#lightMask').press('ArrowLeft')
+    assert.equal(await page.locator('#lightMask').inputValue(), '99')
+    await page.locator('#reset').click()
+    assert.equal(await page.locator('#lightMaskValue').textContent(), '100%')
+    await small.waitFor()
+    await (await take(original)).abort()
+    await (await take(original)).abort()
+    assert.ok(await small.isVisible())
+    assert.ok(await large.isHidden())
+  }
+
+  const signed = original + '?Signature=example'
+  await open(signed)
+  await large.waitFor()
+  assert.deepEqual(requests, [signed])
+  assert.deepEqual(errors, [])
+  await page.close()
+  console.log(theme, mobile ? 'mobile send' : 'desktop retrieve', 'OK')
+}
+
+async function main() {
+  const browser = await chromium.launch({ channel: 'chrome' })
+  try {
+    for (const theme of ['glass', '2024']) {
+      for (const mobile of [false, true]) await check(browser, theme, mobile)
+    }
+  } finally {
+    await browser.close()
+  }
+}
+main().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
+})

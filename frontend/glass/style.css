@@ -112,7 +112,6 @@ svg:not(.logo) {
   fill: none;
 }
 .scene,
-.scene img,
 .shade {
   position: fixed;
   inset: 0;
@@ -124,19 +123,15 @@ svg:not(.logo) {
   z-index: -1;
   overflow: hidden;
 }
-.glass-root.default-background .scene {
+.default-background .wallpaper {
   background-image: linear-gradient(125deg, #372936, #9b584c 45%, #eab77e);
-}
-.scene img {
-  object-fit: cover;
-  object-position: var(--x, 50%) var(--y, 20%);
 }
 .shade {
   background-color: rgb(9 9 11 / 45%);
   transition: opacity 0.22s;
 }
 .glass-root.is-light .shade {
-  background-color: rgb(255 255 255 / 20%);
+  background-color: transparent;
 }
 header {
   position: absolute;
@@ -148,7 +143,6 @@ header {
 .brand {
   color: white;
   gap: 11px;
-  text-shadow: 0 1px 9px #1a0c144f;
   font-size: 24px;
   letter-spacing: -0.85px;
   font-weight: 720;
@@ -196,16 +190,16 @@ header {
 }
 .glass-root.is-light .brand {
   color: var(--ink);
-  text-shadow:
-    0 1px 6px #fffc,
-    0 0 20px #fff;
+}
+.glass-root.is-light .brand span {
+  filter: drop-shadow(0 1px 3px #fffb) drop-shadow(0 0 9px #fff9);
 }
 .glass-root.is-light .brand:before {
   content: '';
   position: absolute;
-  inset: -20px -34px;
+  inset: -25px -39px;
   pointer-events: none;
-  background: radial-gradient(ellipse closest-side, #fff9, transparent);
+  background: radial-gradient(ellipse closest-side, #fff9 8%, #fff5 49%, #ffffff14 79%, transparent);
   z-index: -1;
 }
 .brand {
@@ -310,6 +304,10 @@ main {
 }
 #panel.ready {
   background: transparent;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease,
+    backdrop-filter 0s 120ms;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow:
@@ -318,6 +316,12 @@ main {
 }
 .ready #lens {
   display: block;
+  animation: lens-in 120ms ease;
+}
+@keyframes lens-in {
+  from {
+    opacity: 0;
+  }
 }
 #panel button:not(.action) {
   text-shadow: inherit;
@@ -1090,9 +1094,6 @@ dialog h2 {
   }
 }
 
-#wall {
-  max-width: none;
-}
 .glass-root {
   min-height: 100dvh;
 }
@@ -1109,6 +1110,8 @@ dialog h2 {
   padding: 8px;
 }
 .brand span {
+  /* Apply the shadow after clipping the label for ellipsis. */
+  filter: drop-shadow(0 1px 4.5px #1a0c144f);
   max-width: calc(100vw - 285px);
   overflow: hidden;
   text-overflow: ellipsis;

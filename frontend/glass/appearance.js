@@ -1,5 +1,5 @@
 import { mountLens } from './lens.js'
-export function mountGlass(body, initialBackground, onTheme) {
+export function mountGlass(body, setLocalWallpaper, onTheme) {
   const controller = new AbortController()
   const { signal } = controller
   const $ = (id) => body.querySelector('#' + id),
@@ -245,68 +245,25 @@ export function mountGlass(body, initialBackground, onTheme) {
     panel = $('panel'),
     mobile = matchMedia('(max-width:680px) and (orientation:portrait)'),
     reduced = matchMedia('(prefers-reduced-motion:reduce)')
-  let original = initialBackground,
-    custom = false
+  let custom = false
   const renderer = mountLens(body, wall, panel, mask, () => themeMix, signal)
   const queue = renderer.queue
-  let backgroundRequest = 0
-  async function loadWall(url) {
-    const request = ++backgroundRequest
+  function resetWall() {
     panel.classList.remove('ready')
     renderer.clear()
-    wall.hidden = true
-    body.classList.toggle('default-background', !url)
-    if (!url) {
-      wall.removeAttribute('src')
-      return
-    }
-    // A cross-origin redirect loses the page's Origin header at the OSS hop.
-    // Resolve this site's random-image endpoint before loading the WebGL texture.
-    const source = new URL(url, location.href)
-    if (source.origin === 'https://img.xiaosi.cc' && source.pathname === '/random') {
-      source.searchParams.set('format', 'json')
-      try {
-        const response = await fetch(source, { credentials: 'omit', signal })
-        if (response.ok) {
-          const target = new URL((await response.json()).url)
-          if (target.origin === 'https://oss.xiaosi.cc' && target.pathname.startsWith('/images/')) {
-            url = target.href
-          }
-        }
-      } catch {
-        // Fall back to the configured URL and CSS glass if CORS is unavailable.
-      }
-      if (request !== backgroundRequest || signal.aborted) return
-    }
-    wall.crossOrigin = 'anonymous'
-    wall.src = url
   }
-  wall.onerror = () => {
-    if (wall.crossOrigin && wall.hasAttribute('src')) {
-      const url = wall.src
-      wall.removeAttribute('crossorigin')
-      wall.src = url
-    } else wall.hidden = true
-  }
-  wall.onload = () => {
-    wall.hidden = false
-    layout()
+  function showWall() {
+    // Retain CSS glass until the wallpaper has reached the panel edges.
     if (wall.crossOrigin) renderer.upload()
-  }
-  function background(url) {
-    original = url
-    if (!custom) loadWall(original)
   }
   const cropAxis = () => (innerHeight > innerWidth ? 'portrait' : 'landscape')
   let customCrop = null
   function layout() {
+    const v = (custom ? customCrop : crops[cropAxis()]) ?? 50
+    $('crop').value = v
+    body.style.setProperty('--crop', v + '%')
     if (!wall.naturalWidth) return
-    const manual = custom ? customCrop : crops[cropAxis()]
-    if (manual === null) {
-      $('crop').value = 50
-    } else $('crop').value = manual
-    const v = Number($('crop').value),
-      wide = innerWidth / innerHeight > wall.naturalWidth / wall.naturalHeight
+    const wide = innerWidth / innerHeight > wall.naturalWidth / wall.naturalHeight
     const scale = Math.max(innerWidth / wall.naturalWidth, innerHeight / wall.naturalHeight)
     const width = wall.naturalWidth * scale,
       height = wall.naturalHeight * scale
@@ -341,7 +298,7 @@ export function mountGlass(body, initialBackground, onTheme) {
     lastURL = null
     custom = false
     if (oldURL) {
-      loadWall(original)
+      setLocalWallpaper('')
       URL.revokeObjectURL(oldURL)
     }
     crops.portrait = crops.landscape = customCrop = null
@@ -378,7 +335,8 @@ export function mountGlass(body, initialBackground, onTheme) {
     lastURL = url
     custom = true
     customCrop = null
-    loadWall(url)
+    setLocalWallpaper(url)
+    layout()
   }
 
   $('helpBtn').onclick = () => {
@@ -390,10 +348,11 @@ export function mountGlass(body, initialBackground, onTheme) {
     ])
   }
   adapt()
-  loadWall(original)
   return {
     say,
-    background,
+    resetWall,
+    layout,
+    showWall,
     expand: () => {
       fold(false)
       clean(false)
@@ -404,7 +363,6 @@ export function mountGlass(body, initialBackground, onTheme) {
       clearTimeout(say.timer)
       cancelAnimationFrame(themeFrame)
       cancelAnimationFrame(springFrame)
-      wall.onload = wall.onerror = null
       if (lastURL) URL.revokeObjectURL(lastURL)
     }
   }

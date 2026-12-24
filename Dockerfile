@@ -14,6 +14,7 @@ WORKDIR /build
 
 COPY frontend/passkey.mjs /build/auth/passkey.mjs
 COPY frontend/passkeys/ /build/auth/passkeys/
+COPY frontend/wallpaper/ /build/wallpaper/
 
 # 克隆并构建固定版本的 2024 主题
 RUN git clone --filter=blob:none --no-checkout https://github.com/vastsa/FileCodeBoxFronted.git /build/fronted-2024 && \
@@ -21,6 +22,7 @@ RUN git clone --filter=blob:none --no-checkout https://github.com/vastsa/FileCod
     git fetch --depth 1 origin "${FRONTEND_2024_REF}" && \
     git checkout --detach FETCH_HEAD && \
     node /build/auth/passkey.mjs . && \
+    node /build/wallpaper/install.mjs . && \
     pnpm install --frozen-lockfile --prod=false && \
     VITE_GIT_COMMIT="$(git rev-parse HEAD)" pnpm run build
 
