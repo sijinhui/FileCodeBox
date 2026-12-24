@@ -20,6 +20,7 @@ import (
 	"filecodebox/internal/model"
 	"filecodebox/internal/service"
 	"filecodebox/internal/storage"
+	"filecodebox/pkg/token"
 )
 
 func deploymentRequest(a *uploadHTTPApp, method, path, accept string) *httptest.ResponseRecorder {
@@ -29,6 +30,43 @@ func deploymentRequest(a *uploadHTTPApp, method, path, accept string) *httptest.
 	rec := httptest.NewRecorder()
 	a.engine.ServeHTTP(rec, req)
 	return rec
+}
+
+func TestAPIAndAdminCacheControl(t *testing.T) {
+	for _, prefix := range []string{"/", "/box/"} {
+		t.Run(prefix, func(t *testing.T) {
+			a := newUploadHTTPAppAt(t, prefix, nil)
+			admin, _, err := token.CreateAdminToken(a.cfg.Get().JWTSecret, 3600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			auth := map[string]string{"Authorization": "Bearer " + admin}
+			for _, tc := range []struct {
+				path    string
+				headers map[string]string
+				status  int
+				cache   string
+			}{
+				{"api/v1/config", nil, 200, "no-store"},
+				{"api/missing", nil, 404, "no-store"},
+				{"api", nil, 404, "no-store"},
+				{"admin", nil, 404, "no-store"},
+				{"admin/config/get", nil, 401, "no-store"},
+				{"admin/config/get", auth, 200, "no-store"},
+				{"admin/file/list", auth, 200, "no-store"},
+				{"", nil, 200, "no-cache"},
+				{"apiary", nil, 404, ""},
+				{"administrator", nil, 404, ""},
+				{"ping", nil, 200, ""},
+			} {
+				out := deliveryCall(a, "GET", prefix+tc.path, "", nil, tc.headers)
+				got := out.Result().Header.Values("Cache-Control")
+				if out.Code != tc.status || strings.Join(got, ",") != tc.cache {
+					t.Errorf("GET %s: status=%d Cache-Control=%q, want %d %q", prefix+tc.path, out.Code, got, tc.status, tc.cache)
+				}
+			}
+		})
+	}
 }
 
 func TestDeploymentPrefixesSetupAssetsAndPublicConfiguration(t *testing.T) {
@@ -46,6 +84,9 @@ func TestDeploymentPrefixesSetupAssetsAndPublicConfiguration(t *testing.T) {
 				t.Fatalf("setup page: %d %s", page.Code, page.Body.String())
 			}
 			blocked := deploymentRequest(a, "GET", prefix+"api/v1/config", "application/json")
+			if got := blocked.Result().Header.Get("Cache-Control"); got != "no-store" {
+				t.Errorf("setup API Cache-Control = %q, want no-store", got)
+			}
 			if blocked.Code != 428 || !strings.Contains(blocked.Body.String(), `"setup":"`+prefix+`setup"`) {
 				t.Fatalf("setup API hint: %d %s", blocked.Code, blocked.Body.String())
 			}

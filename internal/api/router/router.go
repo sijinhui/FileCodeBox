@@ -23,6 +23,14 @@ import (
 	"gorm.io/gorm"
 )
 
+// 在安装检查、鉴权和限流可能提前返回前，仅为 API 和管理路径禁用缓存。
+func noStoreAPIAndAdmin(c *httpx.Context) {
+	first, _, _ := strings.Cut(strings.TrimPrefix(urls.RelativePath(c), "/"), "/")
+	if first == "api" || first == "admin" {
+		c.Header("Cache-Control", "no-store")
+	}
+}
+
 // SetupRouter 统一装配所有路由与中间件
 func SetupRouter(
 	engine *httpx.Engine,
@@ -44,7 +52,14 @@ func SetupRouter(
 	localRoot := staticCfg.GetLocalRoot()
 
 	// 全局安装向导拦截检查（未初始化时拦截 API 并导向 /setup）
-	engine.Use(urls.Middleware(basePath), middleware.CORS, middleware.ClientIPMiddleware(cfgMgr), common.SetupGuardMiddleware(cfgMgr), download.Middleware())
+	engine.Use(
+		urls.Middleware(basePath),
+		noStoreAPIAndAdmin,
+		middleware.CORS,
+		middleware.ClientIPMiddleware(cfgMgr),
+		common.SetupGuardMiddleware(cfgMgr),
+		download.Middleware(),
+	)
 	if basePath != "/" {
 		engine.Any(strings.TrimSuffix(basePath, "/"), func(c *httpx.Context) {})
 	}
