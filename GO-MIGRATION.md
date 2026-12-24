@@ -15,6 +15,8 @@ bin/filecodebox
 
 从已有主题目录构建只需运行 `make build`。修改前端后重新执行两步构建。运行时从当前工作目录读取配置和数据。默认情况下新建 `configs/config.yaml`，也可以传入 `-c /path/to/config.yaml`。静态配置示例见 [config.example.yaml](configs/config.example.yaml)。网站设置、存储凭据和管理员密码哈希保存在 SQLite 中。
 
+在小内存设备上可使用[64 MiB 部署配置与内存测试指南](MEMORY.md)。
+
 ## 从 2.10.1 升级
 
 1. 等待上传结束，停止旧服务，备份完整的 `data/` 或 Docker 卷。对对象存储另行保留备份或快照。升级演练应使用隔离的存储副本，定时清理会删除过期对象。

@@ -56,31 +56,62 @@ func NewDriver(rootPath, tempPath string) (*Driver, error) {
 func (d *Driver) getFullPath(name string) string { return filepath.Join(d.rootPath, name) }
 func (d *Driver) getChunkDir(id string) string   { return filepath.Join(d.tempPath, id) }
 
-// writeAtomic 完整写入临时对象后才发布目标文件，失败不会暴露截断内容。
-func writeAtomic(ctx context.Context, base, name string, source io.Reader) error {
-	if err := storage.ValidatePath(name); err != nil {
+// Stage in the target directory. A short body, policy change or conflicting
+// retry must never replace a previously confirmed chunk.
+type pendingWrite struct {
+	root            *os.Root
+	temporary, name string
+}
+
+func (w *pendingWrite) Close() {
+	if w.temporary != "" {
+		_ = w.root.Remove(w.temporary)
+	}
+	_ = w.root.Close()
+}
+
+func (w *pendingWrite) Commit() error {
+	if err := w.root.Rename(w.temporary, w.name); err != nil {
 		return err
+	}
+	w.temporary = ""
+	return nil
+}
+
+func stageWrite(ctx context.Context, base, name string, source io.Reader) (*pendingWrite, error) {
+	if err := storage.ValidatePath(name); err != nil {
+		return nil, err
 	}
 	root, err := os.OpenRoot(base)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer root.Close()
 	if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
-		return err
+		root.Close()
+		return nil, err
 	}
 	temporary := filepath.Join(filepath.Dir(name), ".upload-"+uuid.NewString())
 	target, err := root.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
-		return err
+		root.Close()
+		return nil, err
 	}
-	defer root.Remove(temporary)
+	staged := &pendingWrite{root: root, temporary: temporary, name: name}
 	_, copyErr := io.Copy(target, source)
-	closeErr := target.Close()
-	if err := errors.Join(copyErr, closeErr, ctx.Err()); err != nil {
+	if err := errors.Join(copyErr, target.Close(), ctx.Err()); err != nil {
+		staged.Close()
+		return nil, err
+	}
+	return staged, nil
+}
+
+func writeAtomic(ctx context.Context, base, name string, source io.Reader) error {
+	staged, err := stageWrite(ctx, base, name, source)
+	if err != nil {
 		return err
 	}
-	return root.Rename(temporary, name)
+	defer staged.Close()
+	return staged.Commit()
 }
 
 func (d *Driver) SaveFile(ctx context.Context, r io.Reader, name, contentType string) error {
@@ -139,17 +170,30 @@ func (d *Driver) GetFileResponse(ctx context.Context, file storage.StoredFile) (
 }
 
 func (d *Driver) SaveChunk(ctx context.Context, id string, index int, data []byte, hash, savePath string) error {
-	if err := storage.ValidateUploadID(id); err != nil {
-		return err
-	}
-	if index < 0 {
-		return fmt.Errorf("invalid chunk index")
-	}
-	base, directory, err := d.chunkLocation(id, savePath)
+	part, err := d.StageChunk(ctx, id, index, bytes.NewReader(data), savePath)
 	if err != nil {
 		return err
 	}
-	return writeAtomic(ctx, base, filepath.Join(directory, d.chunkName(index)), bytes.NewReader(data))
+	defer part.Close()
+	return part.Commit()
+}
+
+func (d *Driver) StageChunk(ctx context.Context, id string, index int, source io.Reader, savePath string) (storage.PendingChunk, error) {
+	if err := storage.ValidateUploadID(id); err != nil {
+		return nil, err
+	}
+	if index < 0 {
+		return nil, fmt.Errorf("invalid chunk index")
+	}
+	base, directory, err := d.chunkLocation(id, savePath)
+	if err != nil {
+		return nil, err
+	}
+	part, err := stageWrite(ctx, base, filepath.Join(directory, d.chunkName(index)), source)
+	if err != nil {
+		return nil, err
+	}
+	return part, nil
 }
 
 func (d *Driver) chunkLocation(id, savePath string) (string, string, error) {

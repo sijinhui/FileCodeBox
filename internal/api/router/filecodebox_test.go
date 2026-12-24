@@ -2,8 +2,10 @@ package router_test
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -138,5 +140,44 @@ func TestThemeSwitchAndEndpointGuard(t *testing.T) {
 	page := a.call("GET", "/", "", "", nil)
 	if !strings.Contains(page.Body.String(), `data-background="/a.png?x=1&amp;y=2"`) || !strings.Contains(page.Body.String(), "&lt;test&gt;") {
 		t.Fatal(page.Body.String())
+	}
+}
+
+func TestMCPStreamedFileAndRejection(t *testing.T) {
+	a := newUploadHTTPApp(t)
+	dir := t.TempDir()
+	t.Setenv("TMPDIR", dir)
+	payload := bytes.Repeat([]byte{0xff, 0x00, 0x02}, 128<<10)
+	encoded := base64.StdEncoding.EncodeToString(payload)
+	for _, unknownLength := range []bool{false, true} {
+		body := `{"jsonrpc":"2.0","id":"file","method":"tools/call","params":{"name":"share_file","arguments":{"content_base64":"` + encoded + `","filename":"after.bin"}}}`
+		req := httptest.NewRequest("POST", "/mcp", strings.NewReader(body))
+		req.RemoteAddr = a.ip
+		req.Header.Set("Content-Type", "application/json")
+		if unknownLength {
+			req.ContentLength = -1
+		}
+		res := httptest.NewRecorder()
+		a.engine.ServeHTTP(res, req)
+		var reply struct {
+			Result struct{ StructuredContent struct{ Code string } }
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &reply); err != nil || reply.Result.StructuredContent.Code == "" {
+			t.Fatal(err, res.Body.String())
+		}
+		get := a.call("GET", "/share/select/?code="+reply.Result.StructuredContent.Code, "", "", nil)
+		if get.Code != 200 || !bytes.Equal(get.Body.Bytes(), payload) {
+			t.Fatal("MCP download mismatch", get.Code)
+		}
+	}
+	if _, err := a.cfg.Update(map[string]any{"mcp_require_token": 1}); err != nil {
+		t.Fatal(err)
+	}
+	res := a.call("POST", "/mcp", "", "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"share_file","arguments":{"content_base64":"`+encoded+`","filename":"private.bin"}}}`))
+	if res.Code != 401 {
+		t.Fatal("authorization bypass", res.Code)
+	}
+	if list, err := os.ReadDir(dir); err != nil || len(list) != 0 {
+		t.Fatal("MCP temp leak", list, err)
 	}
 }

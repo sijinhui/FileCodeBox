@@ -2,7 +2,6 @@ package share
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -33,8 +32,6 @@ func NewFileHandler(db *gorm.DB, cfgMgr *config.ConfigManager, driver storage.Dr
 
 var legacyFormIngress = make(chan struct{}, 2)
 
-const legacyFormMemoryLimit = 8 * 1024 * 1024
-
 // ShareFile 处理 POST /share/file/
 func (h *FileHandler) ShareFile(c *httpx.Context) {
 	if _, delivery := service.DeliveryAuthorizationFrom(c.Request.Context()); delivery {
@@ -53,7 +50,8 @@ func (h *FileHandler) ShareFile(c *httpx.Context) {
 	}
 	// The original clients send expiration fields after the file. Bound the
 	// request by site policy and spool large parts to a temporary file.
-	limit := min(h.cfgMgr.Get().UploadSize, int64(math.MaxInt64-64*1024)) + 64*1024
+	maxSize := min(h.cfgMgr.Get().UploadSize, int64(math.MaxInt64-64*1024))
+	limit := maxSize + 64*1024
 	if c.Request.ContentLength > limit {
 		upload.Error(c, service.ErrUploadSizePolicy)
 		return
@@ -69,54 +67,32 @@ func (h *FileHandler) ShareFile(c *httpx.Context) {
 	_ = controller.SetReadDeadline(time.Now().Add(service.PresignTransferTimeout))
 	defer controller.SetReadDeadline(time.Time{})
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
-	if err := c.Request.ParseMultipartForm(legacyFormMemoryLimit); err != nil {
-		c.JSON(400, response.Error(400, "文件表单过大或格式错误，请使用新版上传页面"))
-		return
-	}
-	if c.Request.MultipartForm != nil {
-		defer c.Request.MultipartForm.RemoveAll()
-	}
-	if c.Request.MultipartForm == nil || len(c.Request.MultipartForm.File) != 1 || len(c.Request.MultipartForm.File["file"]) != 1 {
-		c.JSON(400, response.Error(400, "每次请求只能上传一个文件"))
-		return
-	}
-	for key, values := range c.Request.Form {
-		if (key != "expire_style" && key != "expire_value" && key != "public_note") || len(values) != 1 {
-			c.JSON(400, response.Error(400, "文件请求包含不支持的参数"))
-			return
-		}
-	}
-	fileHeader, err := c.FormFile("file")
+	form, err := upload.ReadFileForm(c.Request, maxSize)
 	if err != nil {
-		c.JSON(400, response.Envelope{
-			Code:    400,
-			Message: "error",
-			Detail:  "请选择需要上传的文件",
-		})
+		if errors.Is(err, service.ErrUploadSizePolicy) {
+			upload.Error(c, err)
+		} else {
+			c.JSON(400, response.Error(400, upload.ErrForm.Error()))
+		}
 		return
 	}
-
-	expireStyle := c.DefaultPostForm("expire_style", "day")
-	expireValueStr := c.DefaultPostForm("expire_value", "1")
-	expireValue, err := strconv.Atoi(expireValueStr)
+	defer form.Close()
+	expireStyle, ok := form.Fields["expire_style"]
+	if !ok {
+		expireStyle = "day"
+	}
+	expireValue, err := strconv.Atoi(form.Fields["expire_value"])
 	if err != nil || expireValue <= 0 {
 		expireValue = 1
 	}
 
 	cfg := h.cfgMgr.Get()
-
-	// 校验单文件大小限制
-	if fileHeader.Size > cfg.UploadSize {
-		maxMB := float64(cfg.UploadSize) / (1024 * 1024)
-		c.JSON(403, response.Envelope{
-			Code:    403,
-			Message: "error",
-			Detail:  fmt.Sprintf("大小超过限制,最大为%.2f MB", maxMB),
-		})
+	if form.Size > cfg.UploadSize {
+		upload.Error(c, service.ErrUploadSizePolicy)
 		return
 	}
 
-	sanitizedName := validator.SanitizeFilename(fileHeader.Filename)
+	sanitizedName := validator.SanitizeFilename(form.Name)
 	if !validator.IsDeclaredTypeAllowed(sanitizedName, cfg.AllowedFileTypes) {
 		c.JSON(403, response.Envelope{
 			Code:    403,
@@ -126,23 +102,12 @@ func (h *FileHandler) ShareFile(c *httpx.Context) {
 		return
 	}
 
-	// 打开文件读取流与前 64 字节魔数进行类型校验
-	fileStream, err := fileHeader.Open()
-	if err != nil {
-		c.JSON(400, response.Envelope{
-			Code:    400,
-			Message: "error",
-			Detail:  "打开上传文件流失败",
-		})
-		return
-	}
-	defer fileStream.Close()
-
+	fileStream := form.Content
 	headerBytes := make([]byte, 64)
 	n, _ := io.ReadFull(fileStream, headerBytes)
 	_, _ = fileStream.Seek(0, io.SeekStart)
 
-	contentType := fileHeader.Header.Get("Content-Type")
+	contentType := form.ContentType
 	if err := validator.ValidateFileMagic(sanitizedName, contentType, headerBytes[:n], cfg.AllowedFileTypes); err != nil {
 		c.JSON(403, response.Envelope{
 			Code:    403,
@@ -166,13 +131,13 @@ func (h *FileHandler) ShareFile(c *httpx.Context) {
 		h.db,
 		cfg,
 		h.storage,
-		fileHeader.Filename,
+		form.Name,
 		fileStream,
-		fileHeader.Size,
+		form.Size,
 		contentType,
 		expireValue,
 		expireStyle,
-		c.PostForm("public_note"),
+		form.Fields["public_note"],
 	)
 	if err != nil {
 		if errors.Is(err, service.ErrPublicNote) {

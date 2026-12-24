@@ -1,0 +1,5 @@
+# Optional low-memory deployment for local storage. Use with docker-compose.yml.
+services:
+  file-code-box:
+    mem_limit: 64m
+    memswap_limit: 64m

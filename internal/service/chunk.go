@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"filecodebox/internal/config"
+	"filecodebox/internal/memory"
 	"filecodebox/internal/model"
 	"filecodebox/internal/storage"
 	"filecodebox/pkg/validator"
@@ -305,23 +307,63 @@ func UploadChunk(ctx context.Context, db *gorm.DB, cfg config.DynamicConfig, dri
 	return write.Upload(driver, chunkReader)
 }
 
-// Upload reads at most one exact-sized buffer, validates the entire stream,
-// then writes outside the session mutex. Confirmation alone is serialized.
+// Limit only drivers that require a complete byte slice. Local writes
+// stage directly to disk and keep their negotiated parallelism.
+var bufferedChunkSlot = make(chan struct{}, 1)
+
+// Hash while staging outside the session mutex. The validated reader only
+// returns EOF when the exact byte count and entire multipart body are valid.
 func (w *ChunkWrite) Upload(driver storage.Driver, chunkReader io.Reader) (string, bool, error) {
 	ctx, db, session, chunkIndex := w.ctx, w.db, w.session, w.index
 	uploadID, expected := session.UploadID, w.expected
 	if err := ctx.Err(); err != nil {
 		return "", false, err
 	}
-	data := make([]byte, expected+1)
-	n, err := io.ReadFull(chunkReader, data)
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+	driver, err := storage.Resolve(driver, session.StorageID)
+	if err != nil {
 		return "", false, err
 	}
-	if int64(n) != expected {
-		return "", false, ErrUploadSizeMismatch
+	input := &validatedUpload{reader: bufio.NewReaderSize(chunkReader, 512), size: expected}
+	var policyHead []byte
+	if chunkIndex == 0 {
+		head, err := input.reader.Peek(int(min(expected, 64)))
+		if err == io.EOF {
+			return "", false, ErrUploadSizeMismatch
+		}
+		if err != nil {
+			return "", false, err
+		}
+		policyHead = append([]byte(nil), head...)
 	}
-	data = data[:n]
+	sum := sha256.New()
+	var data []byte
+	var staged storage.PendingChunk
+	if stager, ok := driver.(storage.ChunkStager); ok {
+		staged, err = stager.StageChunk(ctx, uploadID, chunkIndex, io.TeeReader(input, sum), session.SavePath)
+		if err != nil {
+			return "", false, err
+		}
+		defer staged.Close()
+	} else {
+		// Cloud drivers need the checksum and a replayable body before sending.
+		if memory.Constrained() && w.cfg.FileStorage != "local" {
+			select {
+			case bufferedChunkSlot <- struct{}{}:
+				defer func() { <-bufferedChunkSlot }()
+			case <-ctx.Done():
+				return "", false, ctx.Err()
+			}
+		}
+		data = make([]byte, expected)
+		if _, err := io.ReadFull(input, data); err != nil {
+			return "", false, err
+		}
+		sum.Write(data)
+	}
+	if err := input.finish(); err != nil {
+		return "", false, err
+	}
+	digest := hex.EncodeToString(sum.Sum(nil))
 	cfg, err := currentUploadConfig(ctx, w.cfg)
 	if err != nil {
 		return "", false, err
@@ -330,12 +372,11 @@ func (w *ChunkWrite) Upload(driver storage.Driver, chunkReader io.Reader) (strin
 		return "", false, err
 	}
 	if chunkIndex == 0 {
-		if err := validator.ValidateFileMagic(session.FileName, "", data[:min(len(data), 64)], cfg.AllowedFileTypes); err != nil {
+		if err := validator.ValidateFileMagic(session.FileName, "", policyHead, cfg.AllowedFileTypes); err != nil {
 			return "", false, err
 		}
 	}
-	hash := sha256.Sum256(data)
-	digest := hex.EncodeToString(hash[:])
+
 	// The permit excludes other writers of this index, while a durable check
 	// here and at confirmation prevents cancellation from reviving a session.
 	state, err := getUploadSession(ctx, db, uploadID, "chunk")
@@ -344,10 +385,6 @@ func (w *ChunkWrite) Upload(driver storage.Driver, chunkReader io.Reader) (strin
 	}
 	if err := requireActiveUpload(state); err != nil {
 		return "", false, err
-	}
-	var policyHead []byte
-	if chunkIndex == 0 {
-		policyHead = data[:min(len(data), 64)]
 	}
 	if err := checkDeliveryFilePolicy(db, cfg, state, "", policyHead); err != nil {
 		return "", false, err
@@ -370,11 +407,12 @@ func (w *ChunkWrite) Upload(driver storage.Driver, chunkReader io.Reader) (strin
 	if err := ReserveStorage(db, "chunk:"+uploadID, session.FileSize, chunkTTL(cfg), cfg.StorageLimit); err != nil {
 		return "", false, err
 	}
-	driver, err = storage.Resolve(driver, session.StorageID)
-	if err != nil {
-		return "", false, err
+	if staged != nil {
+		err = staged.Commit()
+	} else {
+		err = driver.SaveChunk(ctx, uploadID, chunkIndex, data, digest, session.SavePath)
 	}
-	if err := driver.SaveChunk(ctx, uploadID, chunkIndex, data, digest, session.SavePath); err != nil {
+	if err != nil {
 		return "", false, err
 	}
 	w.entry.mu.Lock()
@@ -512,6 +550,21 @@ func CancelCurrentChunkUpload(ctx context.Context, db *gorm.DB, driver storage.D
 	return GetUploadStatus(ctx, db, state.UploadID)
 }
 
+type confirmedPart struct {
+	ChunkIndex int
+	ChunkHash  string
+}
+
+// A session can contain 10,000 parts. Avoid retaining a copy of the file
+// name, storage path, session ID and timestamps for every row.
+func confirmedParts(db *gorm.DB, id string) ([]confirmedPart, error) {
+	var parts []confirmedPart
+	err := db.Model(&model.UploadChunk{}).Select("chunk_index, chunk_hash").
+		Where("upload_id = ? AND completed = ? AND chunk_index >= 0", id, true).
+		Order("chunk_index").Find(&parts).Error
+	return parts, err
+}
+
 func chunkStatus(db *gorm.DB, state *model.UploadSession) (*UploadStatusResult, error) {
 	result := &UploadStatusResult{ProtocolVersion: UploadProtocolVersion, UploadID: state.UploadID,
 		State: effectiveUploadState(state, time.Now().UTC()), MaxParallelism: chunkParallelism(state.MaxParallelism),
@@ -546,10 +599,12 @@ func chunkStatus(db *gorm.DB, state *model.UploadSession) (*UploadStatusResult, 
 		return nil, err
 	}
 	result.FileName, result.FileSize, result.ChunkSize, result.TotalChunks = session.FileName, session.FileSize, session.ChunkSize, session.TotalChunks
-	var parts []model.UploadChunk
-	if err := db.Where("upload_id = ? AND completed = ? AND chunk_index >= 0", state.UploadID, true).Order("chunk_index asc").Find(&parts).Error; err != nil {
+	parts, err := confirmedParts(db, state.UploadID)
+	if err != nil {
 		return nil, err
 	}
+	result.UploadedChunks = make([]int, 0, len(parts))
+	result.ConfirmedChunks = make([]ConfirmedChunk, 0, len(parts))
 	var completedBytes int64
 	for _, part := range parts {
 		size := min(int64(session.ChunkSize), session.FileSize-int64(part.ChunkIndex)*int64(session.ChunkSize))
@@ -720,8 +775,8 @@ func CompleteChunkUpload(ctx context.Context, db *gorm.DB, cfg config.DynamicCon
 	if err := ReserveStorage(db, "chunk:"+uploadID, session.FileSize, chunkTTL(cfg), cfg.StorageLimit); err != nil {
 		return "", "", err
 	}
-	var parts []model.UploadChunk
-	if err := db.Where("upload_id = ? AND completed = ? AND chunk_index >= 0", uploadID, true).Order("chunk_index").Find(&parts).Error; err != nil {
+	parts, err := confirmedParts(db, uploadID)
+	if err != nil {
 		return "", "", err
 	}
 	if len(parts) != session.TotalChunks {

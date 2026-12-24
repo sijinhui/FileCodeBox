@@ -103,7 +103,7 @@ func CleanExpiredFiles(ctx context.Context, db *gorm.DB, cfgMgr *config.ConfigMa
 		slog.Warn(fmt.Sprintf("清理过期领取会话失败: %v", err))
 	}
 	var expiredFiles []model.FileCode
-	err := db.WithContext(ctx).Where("revoked_at IS NOT NULL OR (expired_at IS NOT NULL AND expired_at <= ?) OR expired_count = 0", now).
+	err := db.WithContext(ctx).Select("id, code").Where("revoked_at IS NOT NULL OR (expired_at IS NOT NULL AND expired_at <= ?) OR expired_count = 0", now).
 		FindInBatches(&expiredFiles, 100, func(_ *gorm.DB, _ int) error {
 			for _, file := range expiredFiles {
 				if err := ctx.Err(); err != nil {

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strconv"
 	"syscall"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"filecodebox/internal/api/middleware"
 	"filecodebox/internal/api/router"
 	"filecodebox/internal/config"
+	"filecodebox/internal/memory"
 	"filecodebox/internal/repository"
 	"filecodebox/internal/storage/backend"
 	"filecodebox/internal/task"
@@ -45,6 +47,7 @@ func main() {
 		return
 	}
 
+	memory.Configure()
 	// 1. 加载静态启动配置
 	staticCfg, err := config.LoadStaticConfig(configPath)
 	if err != nil {
@@ -136,6 +139,10 @@ func main() {
 		IdleTimeout:       idle,
 		MaxHeaderBytes:    64 << 10,
 	}
+
+	// Release the migration and password-verification working sets before
+	// accepting uploads, even if this instance stays idle for a long time.
+	debug.FreeOSMemory()
 
 	// 6. 优雅启动与优雅停止
 	go func() {

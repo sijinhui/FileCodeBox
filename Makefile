@@ -13,3 +13,8 @@ check-themes:
 test:
 	go vet ./...
 	go test -race ./...
+
+.PHONY: test-memory
+test-memory:
+	docker build -t filecodebox:memory-test .
+	bash scripts/test-memory.sh filecodebox:memory-test 64m

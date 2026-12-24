@@ -33,6 +33,8 @@ docker compose up -d --build
 
 Go 后端基于 [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoon/FileCodeBoxR/tree/8db47346505f6d664e959eec7596a29e7d91d4e0) 移植，沿用 LGPL-3.0。详见[构建、迁移与回滚指南](GO-MIGRATION.md)。
 
+[64 MiB 低内存部署与实测对比](MEMORY.md)
+
 ## AI 客户端与 MCP
 
 FileCodeBox 支持 **MCP Streamable HTTP**，可从兼容的 AI 客户端创建文本和文件分享。服务端点为 `http://<你的服务器地址>:12345/mcp`（本机部署可用 `http://localhost:12345/mcp`），默认无需 Token。工具包括 `share_text` 和 `share_file`。若关闭游客上传或启用 MCP Token 校验，客户端需配置 `Authorization: Bearer <管理员 Token>`。

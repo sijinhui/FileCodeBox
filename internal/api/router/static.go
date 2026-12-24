@@ -139,12 +139,18 @@ func RegisterStaticAndSPA(engine *httpx.Engine, db *gorm.DB, cfgMgr *config.Conf
 					key := theme + "/" + rawPath
 					etag, _ := etags.Load(key)
 					if etag == nil {
-						content, err := fs.ReadFile(themeFiles, key)
+						digest := sha256.New()
+						if _, err := io.Copy(digest, f); err != nil {
+							c.Status(500)
+							return
+						}
+						f, err = themeFiles.Open(key)
 						if err != nil {
 							c.Status(404)
 							return
 						}
-						etag = fmt.Sprintf(`"%x"`, sha256.Sum256(content))
+						defer f.Close()
+						etag = fmt.Sprintf(`"%x"`, digest.Sum(nil))
 						etags.Store(key, etag)
 					}
 					c.Header("ETag", etag.(string))

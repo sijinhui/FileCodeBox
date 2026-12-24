@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"filecodebox/internal/api/handler/upload"
 	"filecodebox/internal/model"
 )
 
@@ -16,8 +17,9 @@ func TestLegacyFileFormSpoolsBeyondMemoryBoundary(t *testing.T) {
 		status int
 		files  int64
 	}{
-		{"at boundary", 8 * 1024 * 1024, 200, 1},
-		{"one byte over memory boundary", 8*1024*1024 + 1, 200, 1},
+		{"at memory boundary", upload.FormMemoryLimit, 200, 1},
+		{"one byte over memory boundary", upload.FormMemoryLimit + 1, 200, 1},
+		{"large file", 8*1024*1024 + 1, 200, 1},
 		{"over site limit", 10 * 1024 * 1024, 403, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

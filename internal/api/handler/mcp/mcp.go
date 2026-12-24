@@ -19,6 +19,7 @@ import (
 	"filecodebox/internal/api/middleware"
 	"filecodebox/internal/api/urls"
 	"filecodebox/internal/config"
+	"filecodebox/internal/memory"
 	"filecodebox/internal/service"
 	"filecodebox/internal/storage"
 	"filecodebox/pkg/token"
@@ -60,6 +61,8 @@ func sameOrigin(r *http.Request) bool {
 }
 
 func Handler(db *gorm.DB, manager *config.ConfigManager, driver storage.Driver) httpx.HandlerFunc {
+	// Large or unknown-length requests can each create one temporary file.
+	largeRequests := make(chan struct{}, 2)
 	return func(c *httpx.Context) {
 		c.Header("Cache-Control", "no-store")
 		if !sameOrigin(c.Request) {
@@ -76,14 +79,42 @@ func Handler(db *gorm.DB, manager *config.ConfigManager, driver storage.Driver) 
 			c.JSON(413, httpx.H{"detail": "MCP 请求体过大"})
 			return
 		}
-		data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, limit))
-		if err != nil {
-			c.JSON(413, httpx.H{"detail": "MCP 请求体过大"})
-			return
+		body := http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		var data []byte
+		var err error
+		var file attachment
+		defer file.close()
+		if c.Request.ContentLength >= 0 && c.Request.ContentLength <= 256<<10 {
+			data, err = io.ReadAll(io.LimitReader(body, (256<<10)+1))
+			if len(data) > 256<<10 {
+				err = errEnvelopeTooLarge
+			}
+		} else {
+			if memory.Constrained() {
+				select {
+				case largeRequests <- struct{}{}:
+					defer func() { <-largeRequests }()
+				case <-c.Request.Context().Done():
+					return
+				}
+			}
+			data, err = readEnvelope(body, &file)
 		}
 		var req request
 		fail := func(status, code int, message string) {
 			c.JSON(status, httpx.H{"jsonrpc": "2.0", "id": req.ID, "error": httpx.H{"code": code, "message": message}})
+		}
+		if err != nil {
+			var tooBig *http.MaxBytesError
+			switch {
+			case errors.As(err, &tooBig), errors.Is(err, errEnvelopeTooLarge):
+				c.JSON(413, httpx.H{"detail": "MCP 请求体过大"})
+			case errors.Is(err, errBadJSON), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+				fail(400, -32700, "Parse error")
+			default:
+				fail(500, -32603, "无法读取 MCP 请求")
+			}
+			return
 		}
 		if !json.Valid(data) {
 			fail(400, -32700, "Parse error")
@@ -132,7 +163,7 @@ func Handler(db *gorm.DB, manager *config.ConfigManager, driver storage.Driver) 
 				fail(200, -32602, "Invalid params")
 				return
 			}
-			value, err := create(c, db, cfg, driver, params.Name, args)
+			value, err := create(c, db, cfg, driver, params.Name, args, &file)
 			if err != nil {
 				result["isError"] = true
 				result["content"] = []httpx.H{{"type": "text", "text": err.Error()}}
@@ -151,7 +182,7 @@ func Handler(db *gorm.DB, manager *config.ConfigManager, driver storage.Driver) 
 	}
 }
 
-func create(c *httpx.Context, db *gorm.DB, cfg config.DynamicConfig, driver storage.Driver, tool string, args arguments) (httpx.H, error) {
+func create(c *httpx.Context, db *gorm.DB, cfg config.DynamicConfig, driver storage.Driver, tool string, args arguments, staged *attachment) (httpx.H, error) {
 	if args.ExpireValue < 1 || !validator.ValidateExpireStyle(args.ExpireStyle, cfg.ExpireStyle) {
 		return nil, service.ErrUploadExpiryPolicy
 	}
@@ -168,15 +199,25 @@ func create(c *httpx.Context, db *gorm.DB, cfg config.DynamicConfig, driver stor
 		if strings.TrimSpace(args.Filename) == "" || args.Content == nil {
 			return nil, errors.New("缺少 filename 或 content_base64")
 		}
-		if strings.ContainsAny(*args.Content, "\r\n") {
-			return nil, errors.New("无效的 Base64")
-		}
-		content, decodeErr := base64.StdEncoding.Strict().DecodeString(*args.Content)
-		if decodeErr != nil {
-			return nil, errors.New("无效的 Base64")
+		var source io.Reader
+		var size int64
+		if staged.file != nil && *args.Content == staged.marker {
+			if staged.invalid {
+				return nil, errBadBase64
+			}
+			source, size = staged.file, staged.size
+		} else {
+			if strings.ContainsAny(*args.Content, "\r\n") {
+				return nil, errBadBase64
+			}
+			content, decodeErr := base64.StdEncoding.Strict().DecodeString(*args.Content)
+			if decodeErr != nil {
+				return nil, errBadBase64
+			}
+			source, size = bytes.NewReader(content), int64(len(content))
 		}
 		file := path.Base(strings.ReplaceAll(args.Filename, "\\", "/"))
-		code, name, err = service.CreateFileShare(ctx, db, cfg, driver, file, bytes.NewReader(content), int64(len(content)), args.ContentType, args.ExpireValue, args.ExpireStyle)
+		code, name, err = service.CreateFileShare(ctx, db, cfg, driver, file, source, size, args.ContentType, args.ExpireValue, args.ExpireStyle)
 	}
 	if err != nil {
 		for _, public := range []error{service.ErrTextTooLarge, service.ErrUploadSizePolicy, service.ErrStorageQuotaExceeded, service.ErrMaxSaveExceed, validator.ErrDisallowedType, validator.ErrExtensionMismatch, validator.ErrMimeMismatch} {

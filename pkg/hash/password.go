@@ -6,9 +6,12 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 
+	"filecodebox/internal/memory"
 	"golang.org/x/crypto/scrypt"
 )
 
@@ -19,6 +22,21 @@ const (
 	scryptKeyLen = 64
 )
 
+// A standard scrypt call needs 16 MiB of scratch space. Avoid overlapping
+// allocations during bursts of logins without changing any hash parameters.
+var scryptMu sync.Mutex
+
+func deriveKey(password, salt string, n, r, p, size int) ([]byte, error) {
+	if memory.Constrained() {
+		scryptMu.Lock()
+		defer scryptMu.Unlock()
+		// The next verification should not have to coexist with this scratch
+		// space. Only force collection on memory-constrained instances.
+		defer debug.FreeOSMemory()
+	}
+	return scrypt.Key([]byte(password), []byte(salt), n, r, p, size)
+}
+
 // HashPassword 对密码进行 scrypt 哈希，格式与 Python 官方保持一致:
 // scrypt$<n>$<r>$<p>$<salt>$<hash>
 func HashPassword(password string) (string, error) {
@@ -28,7 +46,7 @@ func HashPassword(password string) (string, error) {
 	}
 	salt := hex.EncodeToString(saltBytes)
 
-	derivedKey, err := scrypt.Key([]byte(password), []byte(salt), scryptN, scryptR, scryptP, scryptKeyLen)
+	derivedKey, err := deriveKey(password, salt, scryptN, scryptR, scryptP, scryptKeyLen)
 	if err != nil {
 		return "", err
 	}
@@ -71,7 +89,7 @@ func VerifyPassword(password, storedHash string) bool {
 			return false
 		}
 
-		derivedKey, err := scrypt.Key([]byte(password), []byte(salt), n, r, p, keyLen)
+		derivedKey, err := deriveKey(password, salt, n, r, p, keyLen)
 		if err != nil {
 			return false
 		}

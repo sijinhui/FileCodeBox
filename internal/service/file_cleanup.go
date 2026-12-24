@@ -35,7 +35,8 @@ func removeTrackedFile(ctx context.Context, db *gorm.DB, driver storage.Driver, 
 		if err := tx.Exec("UPDATE file_codes SET used_count = used_count WHERE id = ?", fileID).Error; err != nil {
 			return err
 		}
-		if err := tx.First(&file, fileID).Error; err != nil {
+		// Deletion needs the text/file distinction, never the text payload.
+		if err := tx.Select("id, code, revoked_at, expired_at, expired_count, collection_id, used_count, storage_id, file_path, uuid_file_name, prefix, suffix, CASE WHEN text IS NULL THEN NULL ELSE '' END AS text").First(&file, fileID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil
 			}

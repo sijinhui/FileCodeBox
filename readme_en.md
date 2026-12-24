@@ -33,6 +33,8 @@ Open `http://localhost:12345`. For an upgrade, stop the old server and back up t
 
 The Go backend adapts [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoon/FileCodeBoxR/tree/8db47346505f6d664e959eec7596a29e7d91d4e0) under LGPL-3.0.
 
+[64 MiB deployment and benchmark results (Chinese)](MEMORY.md)
+
 ## MCP for AI clients
 
 FileCodeBox supports **MCP over Streamable HTTP**, allowing compatible AI clients to create text and file shares. Use `http://<your-server>:12345/mcp` (or `http://localhost:12345/mcp` for a local instance). No token is required by default. The available tools are `share_text` and `share_file`. If guest uploads are disabled or MCP token validation is enabled, configure `Authorization: Bearer <admin token>` in the client.

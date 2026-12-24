@@ -102,3 +102,46 @@ func TestLocalStorageDriver(t *testing.T) {
 		t.Fatal("file still exists after DeleteFile")
 	}
 }
+
+func TestStageChunkKeepsConfirmedBytesUntilCommit(t *testing.T) {
+	d, err := NewDriver(t.TempDir(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := d.SaveChunk(ctx, "x", 0, []byte("old"), "", ""); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string) {
+		t.Helper()
+		dir := d.getChunkDir("x")
+		b, err := os.ReadFile(filepath.Join(dir, d.chunkName(0)))
+		if err != nil || string(b) != want {
+			t.Fatal(string(b), err)
+		}
+		if list, err := os.ReadDir(dir); err != nil || len(list) != 1 {
+			t.Fatal("staged file leaked", list, err)
+		}
+	}
+	pending, err := d.StageChunk(ctx, "x", 0, bytes.NewBufferString("discard"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending.Close()
+	check("old")
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := d.StageChunk(cancelled, "x", 0, bytes.NewBufferString("cancelled"), ""); err == nil {
+		t.Fatal("cancellation ignored")
+	}
+	check("old")
+	pending, err = d.StageChunk(ctx, "x", 0, bytes.NewBufferString("new"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pending.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	pending.Close()
+	check("new")
+}

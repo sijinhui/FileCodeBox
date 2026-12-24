@@ -84,3 +84,14 @@ type Driver interface {
 	// CleanChunks 清理未完成的分片临时文件与目录
 	CleanChunks(ctx context.Context, uploadID string, savePath string) error
 }
+
+// ChunkStager lets a driver keep a pending part outside the Go heap. The caller
+// always calls Close, even after Commit, to release handles and discard retries.
+type ChunkStager interface {
+	StageChunk(ctx context.Context, id string, index int, source io.Reader, savePath string) (PendingChunk, error)
+}
+
+type PendingChunk interface {
+	Commit() error
+	Close()
+}
