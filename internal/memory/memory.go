@@ -1,5 +1,5 @@
-// Package memory sets a soft Go heap and runtime budget for small containers.
-// SQLite, native storage libraries and the kernel need room outside that budget.
+// Package memory selects the Go runtime's soft memory budget at startup.
+// Native libraries, file caches and the kernel need room outside that budget.
 package memory
 
 import (
@@ -10,33 +10,40 @@ import (
 	"strings"
 )
 
-const MiB = 1 << 20
+const (
+	MiB           = 1 << 20
+	defaultBudget = 64 * MiB
+)
 
-// Configure is called once, before database initialization. Respect a limit
-// chosen by the operator, including an explicit GOMEMLIMIT=off.
+// Configure runs before database initialization. The runtime has already
+// applied any explicit GOMEMLIMIT, including "off".
 func Configure() {
-	if _, ok := os.LookupEnv("GOMEMLIMIT"); ok || runtime.GOOS != "linux" {
+	if os.Getenv("GOMEMLIMIT") != "" {
 		return
 	}
-	for _, path := range []string{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"} {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		if limit := budget(string(b)); limit > 0 {
-			debug.SetMemoryLimit(limit)
-		}
-		return
-	}
+	debug.SetMemoryLimit(budget(cgroupLimit()))
 }
 
+func cgroupLimit() string {
+	if runtime.GOOS == "linux" {
+		for _, path := range []string{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"} {
+			if b, err := os.ReadFile(path); err == nil {
+				return string(b)
+			}
+		}
+	}
+	return ""
+}
+
+// Keep half of a small container available for memory outside the runtime.
+// Missing, unlimited and larger cgroups all use the same default.
 func budget(raw string) int64 {
 	n, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-	if err != nil || n <= 0 || n > 256*MiB {
-		return 0
+	if err != nil || n <= 0 {
+		return defaultBudget
 	}
-	return n / 2
+	return min(defaultBudget, n/2)
 }
 
 // A negative argument queries the current soft limit without changing it.
-func Constrained() bool { return debug.SetMemoryLimit(-1) <= 64*MiB }
+func Constrained() bool { return debug.SetMemoryLimit(-1) <= defaultBudget }

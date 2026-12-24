@@ -2,7 +2,13 @@
 
 本地存储、SQLite、单实例的测试环境中，Go 版在 64 MiB 硬限制、无交换空间下通过了初始化、上传、下载、管理员登录、重启和三轮混合压力测试。测试机为 Linux/ARM64 容器，运行在 Docker Desktop 的 cgroup v2 环境中。
 
-## 启用 64 MiB 限制
+## 默认运行
+
+直接运行二进制或使用 `docker compose up -d --build` 时，后端默认采用 64 MiB 的 Go 运行时软预算。常规 Compose 文件不设置容器内存上限。软预算用于调整垃圾回收，进程可按需使用更多内存。
+
+在 Linux 上，若检测到 cgroup 内存硬限制，默认软预算取 64 MiB 与硬限制一半中的较小值。例如硬限制为 64 MiB 时，软预算为 32 MiB。设置环境变量 `GOMEMLIMIT` 可覆盖自动值，`GOMEMLIMIT=off` 关闭软预算。
+
+## 可选的 64 MiB 容器硬限制
 
 在项目根目录运行以下命令。首次升级前请先按[迁移指南](GO-MIGRATION.md)备份数据卷。
 
@@ -12,15 +18,14 @@ docker compose -f docker-compose.yml -f docker-compose.64m.yml up -d --build
 
 这个可选配置将内存和内存加交换空间的上限都设为 64 MiB。原有 Compose 部署保持原来的资源配置。
 
-- Linux 容器内存上限不超过 256 MiB 时，程序自动把一半分配给 Go 运行时作为软预算。检测 64 MiB 上限时，预算为 32 MiB。设置环境变量 `GOMEMLIMIT` 可覆盖自动值。未暴露 cgroup 限制的环境可手动设置 `GOMEMLIMIT=32MiB`。
 - 普通表单上传超过 64 KiB 后使用私有临时文件，支持文件后面再传过期参数。大文件可能同时占用临时文件和最终文件的磁盘空间。请将 `TMPDIR` 指向有足够空间的可写磁盘目录，避免在小容器上使用内存盘。应用会在请求结束时清理临时文件。
 - 本地分片在接收时计算校验值，验证完成后原子提交。重试或错误请求不会覆盖已确认的分片。分片合并时按块读取。
 - 大型 MCP 请求中的 Base64 文件分批解码至临时文件。保留原文件大小和总请求体限制，JSON 中除文件内容外的部分最大为 1.5 MiB。普通文件表单的每个非文件字段上限为 16 KiB。
 - Go 软预算不超过 64 MiB 时，内存密集的密码运算依次执行并主动回收工作区。加密参数不变。需要完整分片的远端驱动会排队使用缓冲区，大型或长度未知的 MCP 请求最多同时处理两个。并发较高时延迟可能增加。
 
-## 三版对比
+## 历史基准对比
 
-2026 年 12 月 24 日实测。Python 使用 `master` 的 `8c7a14e`、Python 3.12、原锁定依赖与单进程 Uvicorn。优化前 Go 使用 `b29bf8b`，优化后使用本分支代码。三者均使用 2.10.1 版本号、生产模式、本地磁盘、独立空卷和相同站点设置。未使用交换空间。测试客户端在容器外运行。
+2026 年 12 月 24 日实测。Python 使用 `master` 的 `8c7a14e`、Python 3.12、原锁定依赖与单进程 Uvicorn。优化前 Go 使用 `b29bf8b`，优化后使用 `e30368b`。该轮测试在引入默认 64 MiB 软预算之前进行。三者均使用 2.10.1 版本号、生产模式、本地磁盘、独立空卷和相同站点设置。未使用交换空间。测试客户端在容器外运行。
 
 为了让三个版本都完成相同流程，对照组统一给每个容器 256 MiB。以下为每个版本三次独立运行的中位数，单位 MiB。
 
@@ -55,10 +60,11 @@ docker compose -f docker-compose.yml -f docker-compose.64m.yml up -d --build
 
 ## 复测
 
-需要 Docker、Bash、curl、jq、OpenSSL 和常用 Unix 工具。使用临时容器、随机本地端口和匿名卷，结束后自动清理。以下命令分别运行 64 MiB 常规测试，以及对指定镜像运行 256 MiB 对照流程。压力测试是独立实验。
+需要 Docker、Bash、curl、jq、OpenSSL 和常用 Unix 工具。使用临时容器、随机本地端口和匿名卷，结束后自动清理。以下命令分别测试 64 MiB 硬限制、不设置容器内存限制和 256 MiB 硬限制。压力测试是独立实验。
 
 ```sh
 make test-memory
+bash scripts/test-memory.sh filecodebox:memory-test unlimited
 bash scripts/test-memory.sh filecodebox:memory-test 256m
 ```
 

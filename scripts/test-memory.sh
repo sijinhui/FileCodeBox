@@ -17,8 +17,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cid=$(docker run -d -p 127.0.0.1::12345 --memory "$limit" --memory-swap "$limit" \
-  -v /app/data "$image")
+options=(-d -p 127.0.0.1::12345 -v /app/data)
+if [[ "$limit" != unlimited ]]; then
+  options+=(--memory "$limit" --memory-swap "$limit")
+fi
+cid=$(docker run "${options[@]}" "$image")
+if [[ "$limit" == unlimited ]]; then
+  test "$(docker inspect --format '{{.HostConfig.Memory}}' "$cid")" = 0
+fi
 
 wait_ready() {
   base="http://$(docker port "$cid" 12345/tcp)"

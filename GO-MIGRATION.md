@@ -15,7 +15,7 @@ bin/filecodebox
 
 从已有主题目录构建只需运行 `make build`。修改前端后重新执行两步构建。运行时从当前工作目录读取配置和数据。默认情况下新建 `configs/config.yaml`，也可以传入 `-c /path/to/config.yaml`。静态配置示例见 [config.example.yaml](configs/config.example.yaml)。网站设置、存储凭据和管理员密码哈希保存在 SQLite 中。
 
-在小内存设备上可使用[64 MiB 部署配置与内存测试指南](MEMORY.md)。
+常规部署默认采用 64 MiB 的 Go 软预算，Docker 不设内存硬限制。详见[内存配置与复测指南](MEMORY.md)。
 
 ## 从 2.10.1 升级
 
