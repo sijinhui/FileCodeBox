@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.15.0](https://github.com/sijinhui/FileCodeBox/compare/v2.14.1...v2.15.0) (2026-12-24)
+
+
+### Features
+
+* **glass:** animate pickup code entry and add interactive expiry controls ([ce99aa3](https://github.com/sijinhui/FileCodeBox/commit/ce99aa3a4246331db8479c1262f2bcf91376963c))
+
+
+### Bug Fixes
+
+* **frontend:** reduce password autofill prompts on pickup code inputs ([e2b0faf](https://github.com/sijinhui/FileCodeBox/commit/e2b0faff78550a22d9a52fb3aae797632a3a5c25))
+
+
+### Performance Improvements
+
+* **frontend:** inline favicons and optimize install icons for ESA WebP ([14a2920](https://github.com/sijinhui/FileCodeBox/commit/14a292015ea99dc2968237a20978fa37b294fc5e))
+
 ## [2.14.1](https://github.com/sijinhui/FileCodeBox/compare/v2.14.0...v2.14.1) (2026-12-24)
 
 
