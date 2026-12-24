@@ -32,7 +32,7 @@ storage_path=
 
 ### Notes
 
-- Files are stored by default in `data/share/data/` directory
+- Files are stored by default in `data/uploads/share/data/` directory
 - Subdirectories are automatically created by date: `year/month/day/fileID/`
 - In production, it's recommended to mount the `data/` directory to persistent storage
 - Existing NAS files can be mounted at `data/local` (including subfolders). Admin Local Share references them in place to mint extract codes and does not copy them into `data/share`
@@ -206,46 +206,7 @@ After registration, find the **Application (client) ID** in the **Essentials** s
 6. Click **Grant admin consent for xxx**
 7. After confirmation, permission status should show **Granted**
 
-### Install Dependencies
-
-Using OneDrive storage requires additional Python dependencies:
-
-```bash
-pip install msal Office365-REST-Python-Client
-```
-
-### Verify Configuration
-
-You can use the following code to test if the configuration is correct:
-
-```python
-import msal
-from office365.graph_client import GraphClient
-
-domain = 'your_domain'
-client_id = 'your_client_id'
-username = 'your_username'
-password = 'your_password'
-
-def acquire_token_pwd():
-    authority_url = f'https://login.microsoftonline.com/{domain}'
-    app = msal.PublicClientApplication(
-        authority=authority_url,
-        client_id=client_id
-    )
-    result = app.acquire_token_by_username_password(
-        username=username,
-        password=password,
-        scopes=['https://graph.microsoft.com/.default']
-    )
-    return result
-
-# Test connection
-client = GraphClient(acquire_token_pwd)
-me = client.me.get().execute_query()
-print(f"Login successful: {me.user_principal_name}")
-```
-
+The Go server includes the OneDrive driver. Test a small upload and download after configuration.
 
 ## WebDAV Storage
 
@@ -318,11 +279,7 @@ OpenDAL is a unified data access layer that supports multiple storage services. 
 | `opendal_scheme` | string | Storage service type (e.g., `gcs`, `azblob`) |
 | `opendal_<scheme>_<setting>` | string | Service-specific configuration parameters |
 
-### Install Dependencies
-
-```bash
-pip install opendal
-```
+The Go server loads the matching OpenDAL native library on first use. Available services depend on the library build.
 
 ### Google Cloud Storage Configuration Example
 

@@ -10,7 +10,7 @@ FileCodeBox 支持两种配置方式：
 2. **数据库配置**：配置存储在 `data/filecodebox.db` 数据库中
 
 ::: tip 提示
-首次启动时，系统会使用 `core/settings.py` 中的默认配置。修改后的配置会保存到数据库中。
+首次启动时，系统会使用 `internal/config/config.go` 中的默认配置。修改后的配置会保存到数据库中。
 :::
 
 ## 基础设置
@@ -96,6 +96,12 @@ FileCodeBox 支持两种配置方式：
     "key": "themes/2024",
     "author": "Lan",
     "version": "1.0"
+  },
+  {
+    "name": "浮光",
+    "key": "themes/glass",
+    "author": "Xiaosi",
+    "version": "2.0"
   }
 ]
 ```
@@ -156,7 +162,7 @@ FileCodeBox 支持两种配置方式：
 
 适合个人或小团队使用，限制较宽松：
 
-```python
+```text
 {
     "name": "我的文件分享",
     "upload_size": 52428800,        # 50MB
@@ -171,7 +177,7 @@ FileCodeBox 支持两种配置方式：
 
 适合公开服务，需要更严格的限制：
 
-```python
+```text
 {
     "name": "公共文件快递柜",
     "upload_size": 10485760,        # 10MB
@@ -189,7 +195,7 @@ FileCodeBox 支持两种配置方式：
 
 适合企业内部使用，支持大文件和分片上传：
 
-```python
+```text
 {
     "name": "企业文件中转站",
     "upload_size": 1073741824,      # 1GB

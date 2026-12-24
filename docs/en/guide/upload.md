@@ -57,7 +57,7 @@ Paste upload only supports image formats, not other file types. Specific support
 
 Administrators can modify upload size limits through the admin panel or configuration file:
 
-```python
+```text
 # Set maximum upload size to 100MB
 upload_size = 104857600  # 100 * 1024 * 1024
 ```
@@ -404,7 +404,7 @@ When rate limit is exceeded, you need to wait for the time window to pass before
 
 ### Configuration Example
 
-```python
+```text
 # Allow 100MB file uploads, enable chunked upload
 upload_size = 104857600
 enable_chunk = 1

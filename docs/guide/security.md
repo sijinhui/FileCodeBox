@@ -27,7 +27,7 @@ FileCodeBox 首次启动时不会生成默认管理员密码。请在浏览器�
 - 避免使用常见词汇或个人信息
 - 定期更换密码
 
-```python
+```text
 # 推荐的密码格式示例
 "admin_token": "Xk9#mP2$vL5@nQ8&wR3"
 ```
@@ -65,7 +65,7 @@ FileCodeBox 内置了基于 IP 的速率限制机制，可以有效防止滥用�
 
 **配置示例：**
 
-```python
+```text
 # 宽松配置：5分钟内最多上传20次
 {
     "upload_minute": 5,
@@ -96,7 +96,7 @@ FileCodeBox 内置了基于 IP 的速率限制机制，可以有效防止滥用�
 
 **配置示例：**
 
-```python
+```text
 # 防暴力破解配置：5分钟内最多允许3次错误
 {
     "error_minute": 5,
@@ -146,7 +146,7 @@ FileCodeBox 内置了基于 IP 的速率限制机制，可以有效防止滥用�
 2. 设置 `max_save_seconds` 限制最长保存时间
 3. 优先使用 `count` 方式，下载后自动删除
 
-```python
+```text
 # 公开服务推荐配置
 {
     "expire_style": ["hour", "minute", "count"],
@@ -158,7 +158,7 @@ FileCodeBox 内置了基于 IP 的速率限制机制，可以有效防止滥用�
 
 在某些情况下，您可能需要临时关闭上传功能：
 
-```python
+```text
 {
     "open_upload": 0  # 关闭上传功能
 }
@@ -281,7 +281,7 @@ your-domain.com {
 
 ### 公开服务配置
 
-```python
+```text
 {
     "admin_token": "your-very-secure-password",
     "show_admin_addr": 0,
@@ -298,7 +298,7 @@ your-domain.com {
 
 ### 内部服务配置
 
-```python
+```text
 {
     "admin_token": "internal-secure-password",
     "show_admin_addr": 1,

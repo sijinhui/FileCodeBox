@@ -18,6 +18,7 @@ FileCodeBox is a simple and efficient file sharing tool that supports temporary 
 ### Docker Deployment (Recommended)
 
 ```bash
+docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v fcb-data:/app/data \
@@ -26,7 +27,7 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  lanol/filecodebox:latest
+  filecodebox:go-local
 ```
 
 The named volume persists configuration and uploaded files across container upgrades.
@@ -35,31 +36,21 @@ The named volume persists configuration and uploaded files across container upgr
 |----------|---------|-------------|
 | `HOST` | `0.0.0.0` | Service listening address |
 | `PORT` | `12345` | Service port |
-| `WORKERS` | `1` | Worker count; keep one worker for SQLite deployments |
 | `APP_ENV` | `production` (Docker) | Runtime environment; production disables HTTP access logs by default |
 | `LOG_LEVEL` | `warning` (Docker) | `debug`, `info`, `warning`, or `error` |
 | `ACCESS_LOG` | `false` (production) | Enable HTTP access logs; set to `true` when debugging requests |
 | `TIMEOUT_KEEP_ALIVE` | `5` | HTTP Keep-Alive idle timeout in seconds; raise it behind a reverse proxy to reduce reconnects |
-| `MALLOC_TRIM_THRESHOLD_` | `65536` | glibc heap trim threshold in bytes; lowers resident memory after large transfers (glibc images only) |
 
 Production deployments output only warning, error, and other key events by default. Docker retains at most three 10 MB log files.
 
 ### Manual Deployment
 
-1. Clone the repository
-```bash
-git clone https://github.com/vastsa/FileCodeBox.git
-```
+Run from the project root with Go 1.27.5 and Docker BuildKit.
 
-2. Install dependencies
-```bash
-cd FileCodeBox
-pip install -r requirements.txt
-```
-
-3. Start the service
-```bash
-python main.py
+```sh
+make frontend
+make build
+bin/filecodebox
 ```
 
 ## Usage

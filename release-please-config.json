@@ -13,26 +13,6 @@
         {
           "type": "generic",
           "path": "docs/en/changelog.md"
-        },
-        {
-          "type": "generic",
-          "path": "docker-compose.yml"
-        },
-        {
-          "type": "generic",
-          "path": "readme.md"
-        },
-        {
-          "type": "generic",
-          "path": "readme_en.md"
-        },
-        {
-          "type": "generic",
-          "path": "docs/index.md"
-        },
-        {
-          "type": "generic",
-          "path": "docs/en/index.md"
         }
       ]
     }

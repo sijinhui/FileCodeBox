@@ -32,7 +32,7 @@ storage_path=
 
 ### 说明
 
-- 文件默认存储在 `data/share/data/` 目录下
+- 文件默认存储在 `data/uploads/share/data/` 目录下
 - 按日期自动创建子目录：`年/月/日/文件ID/`
 - 建议在生产环境中将 `data/` 目录挂载到持久化存储
 - NAS 已有文件可挂载到 `data/local`（含子目录）。后台「本地分享」会直接引用这些文件生成提取码，不会复制到 `data/share`
@@ -207,45 +207,7 @@ onedrive_root_path=filebox_storage
 6. 点击**代表 xxx 授予管理员同意**
 7. 确认后，权限状态应显示为**已授予**
 
-### 安装依赖
-
-使用 OneDrive 存储需要安装额外的 Python 依赖：
-
-```bash
-pip install msal Office365-REST-Python-Client
-```
-
-### 验证配置
-
-您可以使用以下代码测试配置是否正确：
-
-```python
-import msal
-from office365.graph_client import GraphClient
-
-domain = 'your_domain'
-client_id = 'your_client_id'
-username = 'your_username'
-password = 'your_password'
-
-def acquire_token_pwd():
-    authority_url = f'https://login.microsoftonline.com/{domain}'
-    app = msal.PublicClientApplication(
-        authority=authority_url,
-        client_id=client_id
-    )
-    result = app.acquire_token_by_username_password(
-        username=username,
-        password=password,
-        scopes=['https://graph.microsoft.com/.default']
-    )
-    return result
-
-# 测试连接
-client = GraphClient(acquire_token_pwd)
-me = client.me.get().execute_query()
-print(f"登录成功：{me.user_principal_name}")
-```
+Go 服务已包含 OneDrive 驱动。保存配置后，请用小文件验证上传和下载。
 
 ## WebDAV 存储
 
@@ -318,11 +280,7 @@ OpenDAL 是一个统一的数据访问层，支持多种存储服务。通过 Op
 | `opendal_scheme` | string | 存储服务类型（如 `gcs`、`azblob`） |
 | `opendal_<scheme>_<setting>` | string | 服务特定的配置参数 |
 
-### 安装依赖
-
-```bash
-pip install opendal
-```
+Go 服务在首次使用时加载匹配平台的 OpenDAL 原生库。可用服务取决于该库的构建选项。
 
 ### Google Cloud Storage 配置示例
 

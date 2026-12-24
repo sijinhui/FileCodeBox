@@ -20,6 +20,7 @@ FileCodeBox 是一个简单高效的文件分享工具，支持文件临时中�
 #### 快速启动
 
 ```bash
+docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v fcb-data:/app/data \
@@ -28,7 +29,7 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  lanol/filecodebox:latest
+  filecodebox:go-local
 ```
 
 #### Docker Compose
@@ -37,7 +38,8 @@ docker run -d --restart unless-stopped \
 version: "3"
 services:
   file-code-box:
-    image: lanol/filecodebox:latest
+    build: .
+    image: filecodebox:go-local
     volumes:
       - fcb-data:/app/data:rw
     restart: unless-stopped
@@ -45,7 +47,6 @@ services:
       - "12345:12345"
     environment:
       - APP_ENV=production
-      - WORKERS=1
       - LOG_LEVEL=warning
       - ACCESS_LOG=false
     logging:
@@ -64,28 +65,26 @@ volumes:
 |------|--------|------|
 | `HOST` | `0.0.0.0` | 服务监听地址 |
 | `PORT` | `12345` | 服务端口 |
-| `WORKERS` | `1` | 工作进程数；SQLite 部署建议保持单进程 |
 | `APP_ENV` | `production`（Docker） | 运行环境；生产环境默认关闭 HTTP 访问日志 |
 | `LOG_LEVEL` | `warning`（Docker） | 日志级别：debug/info/warning/error |
 | `ACCESS_LOG` | `false`（生产环境） | 是否启用 HTTP 访问日志；调试请求时可设为 `true` |
 | `TIMEOUT_KEEP_ALIVE` | `5` | HTTP Keep-Alive 空闲超时（秒）；前置反向代理后可调大以减少重复握手 |
-| `MALLOC_TRIM_THRESHOLD_` | `65536` | glibc 归还空闲堆的阈值（字节）；降低大文件请求后的常驻内存（仅 glibc 镜像生效） |
 
 生产环境默认只输出 warning、error 等关键日志，并限制 Docker 日志最多保留 3 个 10 MB 文件。
 
 #### 自定义配置示例
 
 ```bash
+docker build -t filecodebox:go-local .
 docker run -d --restart=always \
   -p 12345:12345 \
   -v fcb-data:/app/data \
-  -e WORKERS=1 \
   -e APP_ENV=production \
   -e LOG_LEVEL=warning \
   --name filecodebox \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
-  lanol/filecodebox:latest
+  filecodebox:go-local
 ```
 
 ### 配置反向代理（Nginx）
@@ -100,22 +99,13 @@ location / {
 
 ### 手动部署
 
-1. 克隆项目
-```bash
-git clone https://github.com/vastsa/FileCodeBox.git
-```
+在项目根目录使用 Go 1.27.5 和 Docker BuildKit 构建。
 
-2. 安装依赖
-```bash
-cd FileCodeBox
-pip install -r requirements.txt
+```sh
+make frontend
+make build
+bin/filecodebox
 ```
-
-3. 启动服务
-```bash
-python main.py
-```
-
 
 ## 使用方法
 

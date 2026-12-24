@@ -27,7 +27,7 @@ Change the admin password through the admin panel:
 - Avoid common words or personal information
 - Change password regularly
 
-```python
+```text
 # Recommended password format example
 "admin_token": "Xk9#mP2$vL5@nQ8&wR3"
 ```
@@ -65,7 +65,7 @@ Limit the number of uploads from a single IP within a specified time:
 
 **Configuration examples:**
 
-```python
+```text
 # Relaxed configuration: Max 20 uploads in 5 minutes
 {
     "upload_minute": 5,
@@ -97,7 +97,7 @@ Limit the number of error attempts from a single IP to prevent brute-force attac
 
 **Configuration example:**
 
-```python
+```text
 # Anti-brute-force configuration: Max 3 errors in 5 minutes
 {
     "error_minute": 5,
@@ -147,7 +147,7 @@ For public services, it's recommended to:
 2. Set `max_save_seconds` to limit maximum retention time
 3. Prefer using `count` method for automatic deletion after download
 
-```python
+```text
 # Recommended configuration for public services
 {
     "expire_style": ["hour", "minute", "count"],
@@ -159,7 +159,7 @@ For public services, it's recommended to:
 
 In some cases, you may need to temporarily disable upload functionality:
 
-```python
+```text
 {
     "open_upload": 0  # Disable upload functionality
 }
@@ -282,7 +282,7 @@ Before deploying FileCodeBox, confirm the following security configurations:
 
 ### Public Service Configuration
 
-```python
+```text
 {
     "admin_token": "your-very-secure-password",
     "show_admin_addr": 0,
@@ -299,7 +299,7 @@ Before deploying FileCodeBox, confirm the following security configurations:
 
 ### Internal Service Configuration
 
-```python
+```text
 {
     "admin_token": "internal-secure-password",
     "show_admin_addr": 1,

@@ -57,7 +57,7 @@ FileCodeBox 支持以下几种上传方式：
 
 管理员可以通过管理面板或配置文件修改上传大小限制：
 
-```python
+```text
 # 设置最大上传大小为 100MB
 upload_size = 104857600  # 100 * 1024 * 1024
 ```
@@ -403,7 +403,7 @@ await fetch(`/chunk/upload/complete/${upload_id}`, {
 
 ### 配置示例
 
-```python
+```text
 # 允许上传 100MB 文件，启用分片上传
 upload_size = 104857600
 enable_chunk = 1

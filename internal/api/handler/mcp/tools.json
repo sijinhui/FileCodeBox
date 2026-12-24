@@ -1,0 +1,75 @@
+[
+  {
+    "name": "share_text",
+    "description": "将文本快速上传到 FileCodeBox 并创建分享链接。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "要分享的文本"
+        },
+        "expire_value": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "expire_style": {
+          "type": "string",
+          "enum": [
+            "day",
+            "hour",
+            "minute",
+            "forever",
+            "count"
+          ],
+          "default": "day"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "share_file",
+    "description": "将 Base64 编码的文件上传到 FileCodeBox 并创建分享链接。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string",
+          "description": "文件名"
+        },
+        "content_base64": {
+          "type": "string",
+          "description": "文件内容的标准 Base64 编码"
+        },
+        "content_type": {
+          "type": "string",
+          "default": "application/octet-stream"
+        },
+        "expire_value": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "expire_style": {
+          "type": "string",
+          "enum": [
+            "day",
+            "hour",
+            "minute",
+            "forever",
+            "count"
+          ],
+          "default": "day"
+        }
+      },
+      "required": [
+        "filename",
+        "content_base64"
+      ]
+    }
+  }
+]

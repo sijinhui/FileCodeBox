@@ -9,15 +9,14 @@
 [![GitHub issues](https://img.shields.io/github/issues/vastsa/FileCodeBox)](https://github.com/vastsa/FileCodeBox/issues)
 [![GitHub license](https://img.shields.io/github/license/vastsa/FileCodeBox)](https://github.com/vastsa/FileCodeBox/blob/master/LICENSE)
 [![QQ Group](https://img.shields.io/badge/QQ%20Group-739673698-blue.svg)](https://qm.qq.com/q/PemPzhdEIM)
-[![Python Version](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.68+-green.svg)](https://fastapi.tiangolo.com)
+[![Go](https://img.shields.io/badge/Go-1.27.5-blue.svg)](https://go.dev)
 [![Vue Version](https://img.shields.io/badge/Vue.js-3.x-brightgreen.svg)](https://v3.vuejs.org)
 
 </div>
 
 ## 📝 Introduction
 
-FileCodeBox is a lightweight file sharing tool developed with FastAPI + Vue3. It allows users to share text and files easily, where recipients only need a passcode to retrieve the files, just like picking up a package from a delivery locker.
+FileCodeBox is a lightweight file sharing tool developed with Go + Vue3. It allows users to share text and files easily, where recipients only need a passcode to retrieve the files, just like picking up a package from a delivery locker.
 
 ## 🖼️ Preview
 
@@ -73,7 +72,7 @@ Build your own file sharing service
 <tr>
 <td align="center">
 <h4>🚀 Lightweight</h4>
-Based on FastAPI + SQLite3 + Vue3 + ElementUI
+Based on Go + SQLite3 + Vue3 + ElementUI
 </td>
 <td align="center">
 <h4>📤 Easy Upload</h4>
@@ -136,6 +135,7 @@ Command-line download
 ### Docker Deployment
 
 ```bash
+docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v fcb-data:/app/data \
@@ -144,25 +144,17 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  lanol/filecodebox:latest
+  filecodebox:go-local
 ```
 
 ### Manual Deployment
 
-1. Clone the repository
-```bash
-git clone https://github.com/vastsa/FileCodeBox.git
-```
+Run from the project root with Go 1.27.5 and Docker BuildKit.
 
-2. Install dependencies
-```bash
-cd FileCodeBox
-pip install -r requirements.txt
-```
-
-3. Start the service
-```bash
-python main.py
+```sh
+make frontend
+make build
+bin/filecodebox
 ```
 
 ## 📖 Usage Guide
@@ -185,34 +177,17 @@ python main.py
 
 ## 🛠 Development Guide
 
-### Project Structure
-```
-FileCodeBox/
-├── apps/           # Application code
-│   ├── admin/     # Admin backend
-│   └── base/      # Base functions
-├── core/          # Core functions
-├── data/          # Data directory
-└── fcb-fronted/   # Frontend code
+```text
+cmd/server/        HTTP server
+internal/api/      HTTP routes and middleware
+internal/service/  Business logic
+internal/storage/  Storage drivers
+internal/repository/ SQLite migrations
+frontend/          Vue theme overlay
 ```
 
-### Development Environment
-- Python 3.8+
-- Node.js 14+
-- Vue 3
-- FastAPI
-
-### Local Development
-1. Backend development
-```bash
-python main.py
-```
-
-2. Frontend development
-```bash
-cd fcb-fronted
-npm install
-npm run dev
+```sh
+make test
 ```
 
 ## 🤝 Contributing

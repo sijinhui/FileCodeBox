@@ -34,6 +34,7 @@ features:
 ## Start in 30 seconds
 
 ```bash
+docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v ./data:/app/data \
@@ -42,7 +43,7 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  ghcr.io/sijinhui/filecodebox:2.10.1 # x-release-please-version
+  filecodebox:go-local
 ```
 
 Open `http://localhost:12345` and complete the first-run setup.

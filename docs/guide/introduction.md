@@ -9,8 +9,7 @@
 [![GitHub issues](https://img.shields.io/github/issues/vastsa/FileCodeBox)](https://github.com/vastsa/FileCodeBox/issues)
 [![GitHub license](https://img.shields.io/github/license/vastsa/FileCodeBox)](https://github.com/vastsa/FileCodeBox/blob/master/LICENSE)
 [![QQ Group](https://img.shields.io/badge/QQ%20Group-739673698-blue.svg)](https://qm.qq.com/q/PemPzhdEIM)
-[![Python Version](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.68+-green.svg)](https://fastapi.tiangolo.com)
+[![Go](https://img.shields.io/badge/Go-1.27.5-blue.svg)](https://go.dev)
 [![Vue Version](https://img.shields.io/badge/Vue.js-3.x-brightgreen.svg)](https://v3.vuejs.org)
 </div>
 
@@ -46,7 +45,7 @@
 
 ## 📝 项目简介
 
-FileCodeBox 是一个基于 FastAPI + Vue3 开发的轻量级文件分享工具。它允许用户通过简单的方式分享文本和文件，接收者只需要一个提取码就可以取得文件，就像从快递柜取出快递一样简单。
+FileCodeBox 是一个基于 Go + Vue3 开发的轻量级文件分享工具。它允许用户通过简单的方式分享文本和文件，接收者只需要一个提取码就可以取得文件，就像从快递柜取出快递一样简单。
 
 ## 🎯 应用场景
 
@@ -87,7 +86,7 @@ FileCodeBox 是一个基于 FastAPI + Vue3 开发的轻量级文件分享工具�
 <tr>
 <td align="center">
 <h4>🚀 轻量简洁</h4>
-基于 FastAPI + SQLite3 + Vue3 + ElementUI，部署简单，性能出色
+基于 Go + SQLite3 + Vue3 + ElementUI，部署简单，性能出色
 </td>
 <td align="center">
 <h4>📤 便捷上传</h4>
@@ -150,6 +149,7 @@ FileCodeBox 是一个基于 FastAPI + Vue3 开发的轻量级文件分享工具�
 ### Docker 部署
 
 ```bash
+docker build -t filecodebox:go-local .
 docker run -d --restart unless-stopped \
   -p 12345:12345 \
   -v fcb-data:/app/data \
@@ -158,25 +158,17 @@ docker run -d --restart unless-stopped \
   --log-opt max-size=10m \
   --log-opt max-file=3 \
   --name filecodebox \
-  lanol/filecodebox:latest
+  filecodebox:go-local
 ```
 
 ### 手动部署
 
-1. 克隆项目
-```bash
-git clone https://github.com/vastsa/FileCodeBox.git
-```
+在项目根目录使用 Go 1.27.5 和 Docker BuildKit 构建。
 
-2. 安装依赖
-```bash
-cd FileCodeBox
-pip install -r requirements.txt
-```
-
-3. 启动服务
-```bash
-python main.py
+```sh
+make frontend
+make build
+bin/filecodebox
 ```
 
 ## 📖 使用说明
@@ -199,34 +191,17 @@ python main.py
 
 ## 🛠 开发指南
 
-### 项目结构
-```
-FileCodeBox/
-├── apps/           # 应用代码
-│   ├── admin/     # 管理后台
-│   └── base/      # 基础功能
-├── core/          # 核心功能
-├── data/          # 数据目录
-└── fcb-fronted/   # 前端代码
+```text
+cmd/server/        HTTP server
+internal/api/      HTTP routes and middleware
+internal/service/  Business logic
+internal/storage/  Storage drivers
+internal/repository/ SQLite migrations
+frontend/          Vue theme overlay
 ```
 
-### 开发环境
-- Python 3.8+
-- Node.js 14+
-- Vue 3
-- FastAPI
-
-### 本地开发
-1. 后端开发
-```bash
-python main.py
-```
-
-2. 前端开发
-```bash
-cd fcb-fronted
-npm install
-npm run dev
+```sh
+make test
 ```
 
 ## 🤝 贡献指南

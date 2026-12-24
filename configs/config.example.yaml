@@ -1,0 +1,28 @@
+# FileCodeBox-Go 静态配置文件模版
+# 复制为 config.yaml 使用
+
+server:
+  host: "0.0.0.0"
+  port: 12345
+  mode: "debug" # debug | release
+  base_path: "/" # 例如 /box/；反代保留前缀，/health 探针仍位于根路径
+
+database:
+  driver: "sqlite" # 当前实现使用 SQLite
+  # SQLite 数据库文件路径 (默认为 ./data/filecodebox.db)
+  dsn: "./data/filecodebox.db"
+
+storage:
+  # file_storage 在动态配置中选择 local/s3/webdav/onedrive/opendal；这里定义本机路径。
+  local:
+    root_path: "./data/uploads"
+    temp_path: "./data/temp"
+    data_root: "./data" # NAS 分享目录为 data_root/local
+
+security:
+  jwt_secret: "" # 首次启动自动生成随机密钥并持久化到数据库
+  token_expire_hours: 72
+
+logging:
+  level: "info" # debug | info | warn | error
+  file_path: "./data/logs/app.log"

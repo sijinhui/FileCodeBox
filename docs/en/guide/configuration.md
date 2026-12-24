@@ -10,7 +10,7 @@ FileCodeBox supports two configuration methods:
 2. **Database Configuration**: Configuration is stored in the `data/filecodebox.db` database
 
 ::: tip Note
-On first startup, the system uses default configuration from `core/settings.py`. Modified configurations are saved to the database.
+On first startup, the system uses default configuration from `internal/config/config.go`. Modified configurations are saved to the database.
 :::
 
 ## Basic Settings
@@ -97,6 +97,12 @@ Default available themes:
     "key": "themes/2024",
     "author": "Lan",
     "version": "1.0"
+  },
+  {
+    "name": "浮光",
+    "key": "themes/glass",
+    "author": "Xiaosi",
+    "version": "2.0"
   }
 ]
 ```
@@ -157,7 +163,7 @@ For detailed storage configuration, see [Storage Configuration](/en/guide/storag
 
 Suitable for personal or small team use with relaxed limits:
 
-```python
+```text
 {
     "name": "My File Share",
     "upload_size": 52428800,        # 50MB
@@ -172,7 +178,7 @@ Suitable for personal or small team use with relaxed limits:
 
 Suitable for public services requiring stricter limits:
 
-```python
+```text
 {
     "name": "Public File Box",
     "upload_size": 10485760,        # 10MB
@@ -190,7 +196,7 @@ Suitable for public services requiring stricter limits:
 
 Suitable for enterprise internal use with large file and chunked upload support:
 
-```python
+```text
 {
     "name": "Enterprise File Transfer",
     "upload_size": 1073741824,      # 1GB

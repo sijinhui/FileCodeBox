@@ -3,7 +3,7 @@
 FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-builder
 
 ARG FRONTEND_2024_REF=3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2
-ARG FRONTEND_2023_REF=main
+ARG FRONTEND_2023_REF=81ec1cb2b525d805064dafcdedc544ba1286e29b
 
 RUN apk add --no-cache git python3 make g++
 
@@ -35,59 +35,38 @@ RUN cd /build/fronted-2024 && \
     pnpm run check:architecture && pnpm run type-check && \
     VITE_GIT_COMMIT="$(git rev-parse HEAD)" pnpm exec vite build --outDir /build/FileCodeBox/themes/glass --emptyOutDir
 
-# 第二阶段：构建最终镜像
-FROM python:3.12-slim-bookworm
+FROM scratch AS themes
+COPY --from=frontend-builder /build/FileCodeBox/themes/2024 /2024
+COPY --from=frontend-builder /build/fronted-2023/dist /2023
+COPY --from=frontend-builder /build/FileCodeBox/themes/glass /glass
+
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm AS backend
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY assets.go VERSION ./
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY pkg/ pkg/
+COPY --from=themes / themes/
+ARG TARGETOS
+ARG TARGETARCH
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+    go build -trimpath -ldflags="-s -w" -o /out/filecodebox ./cmd/server
+
+FROM debian:bookworm-slim
+COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+WORKDIR /app
+COPY --from=backend /out/filecodebox /usr/local/bin/filecodebox
 ARG APP_VERSION
 ARG VCS_REF=unknown
 ARG FRONTEND_2024_REF=3dbc857b43d6b43d7a5d57a6e4dfed45ae310bb2
-ARG FRONTEND_2023_REF=main
-LABEL author="Lan"
-LABEL email="xzu@live.com"
-LABEL org.opencontainers.image.version="${APP_VERSION}"
-LABEL org.opencontainers.image.revision="${VCS_REF}"
-LABEL org.opencontainers.image.filecodebox.frontend-2024-revision="${FRONTEND_2024_REF}"
-LABEL org.opencontainers.image.filecodebox.frontend-2023-revision="${FRONTEND_2023_REF}"
-
-WORKDIR /app
-
-# 复制项目文件（通过 .dockerignore 排除不必要的文件）
-COPY . .
-
-# 分支镜像使用带提交号的开发版本；正式镜像使用 VERSION 中的版本。
-ENV APP_VERSION="${APP_VERSION}"
-
-# 设置时区
-RUN ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
-    echo 'Asia/Shanghai' > /etc/timezone
-
-# 从构建阶段复制编译好的前端主题
-COPY --from=frontend-builder /build/FileCodeBox/themes/2024 ./themes/2024
-COPY --from=frontend-builder /build/fronted-2023/dist ./themes/2023
-COPY --from=frontend-builder /build/FileCodeBox/themes/glass ./themes/glass
-
-# 安装系统安全更新 + Python 依赖
-# 依赖从带哈希的锁定文件安装（--require-hashes），保证构建可复现、防供应链篡改。
-# 清理 apt 缓存，降低镜像噪音与扫描面
-RUN apt-get update \
- && apt-get upgrade -y --no-install-recommends \
- && rm -rf /var/lib/apt/lists/* \
- && pip install --no-cache-dir --require-hashes -r requirements.lock.txt
-
-# 环境变量配置
-ENV HOST="0.0.0.0" \
-    PORT=12345 \
-    WORKERS=1 \
-    APP_ENV="production" \
-    LOG_LEVEL="warning" \
-    ACCESS_LOG="false" \
-    FORWARDED_ALLOW_IPS="" \
-    TIMEOUT_KEEP_ALIVE=5 \
-    MALLOC_TRIM_THRESHOLD_=65536
-
+ARG FRONTEND_2023_REF=81ec1cb2b525d805064dafcdedc544ba1286e29b
+LABEL org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.filecodebox.frontend-2024-revision="${FRONTEND_2024_REF}" \
+      org.opencontainers.image.filecodebox.frontend-2023-revision="${FRONTEND_2023_REF}"
+ENV APP_VERSION="${APP_VERSION}" APP_ENV=production TZ=Asia/Shanghai LOG_LEVEL=warning ACCESS_LOG=false
 EXPOSE 12345
-
-# 生产环境启动命令
-# FORWARDED_ALLOW_IPS 默认为空：仅信任直连 IP，避免任意客户端伪造 X-Forwarded-*。
-# 若前面有反向代理，请显式设置为代理网段，例如 "10.0.0.0/8,172.16.0.0/12"。
-# 容器以 root 运行：兼容存量 root 属主的数据卷，以及 NAS/只读 bind mount。
-CMD ["sh", "-c", "access_log_arg=--no-access-log; if [ \"${APP_ENV:-development}\" != \"production\" ] || [ \"${ACCESS_LOG:-false}\" = \"true\" ]; then access_log_arg=--access-log; fi; exec uvicorn main:app --host \"$HOST\" --port \"$PORT\" --workers \"$WORKERS\" --log-level \"$LOG_LEVEL\" \"$access_log_arg\" --timeout-keep-alive \"${TIMEOUT_KEEP_ALIVE:-5}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-}\""]
+ENTRYPOINT ["filecodebox"]

@@ -1,8 +1,8 @@
-# First-time setup: pre-commit install
-# Behind a proxy: HTTPS_PROXY=http://<proxy-host>:<port> pre-commit run --all-files
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.6
+  - repo: local
     hooks:
-      - id: ruff-check
-        args: [--fix]
+      - id: gofmt
+        name: gofmt
+        language: system
+        entry: gofmt -w
+        types: [go]

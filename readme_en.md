@@ -21,21 +21,18 @@ A lightweight, modern, self-hosted file sharing service. No account required—u
 
 </div>
 
-## Start with one command
+## Run the Go backend
 
-```bash
-docker run -d --restart unless-stopped \
-  -p 12345:12345 \
-  -v ./data:/app/data \
-  -e APP_ENV=production \
-  -e LOG_LEVEL=warning \
-  --log-opt max-size=10m \
-  --log-opt max-file=3 \
-  --name filecodebox \
-  ghcr.io/sijinhui/filecodebox:2.10.1 # x-release-please-version
+From the repository root, build and start this branch with Docker Compose.
+
+```sh
+docker compose up -d --build
 ```
 
-Open `http://localhost:12345` and complete first-run setup. Pin a version in production; `latest` tracks the newest stable release.
+Open `http://localhost:12345`. For an upgrade, stop the old server and back up the complete data volume first. The first Go startup creates a SQLite backup and migrates the database in place. Sign in again with your existing password. For a local build, run `make frontend`, `make build`, then `bin/filecodebox`. See the [migration guide](GO-MIGRATION.md) for storage paths and rollback.
+
+The Go backend adapts [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoon/FileCodeBoxR/tree/8db47346505f6d664e959eec7596a29e7d91d4e0) under LGPL-3.0.
+
 ## MCP for AI clients
 
 FileCodeBox supports **MCP over Streamable HTTP**, allowing compatible AI clients to create text and file shares. Use `http://<your-server>:12345/mcp` (or `http://localhost:12345/mcp` for a local instance). No token is required by default. The available tools are `share_text` and `share_file`. If guest uploads are disabled or MCP token validation is enabled, configure `Authorization: Bearer <admin token>` in the client.
@@ -71,7 +68,7 @@ See the [MCP integration guide](https://fcb-docs.aiuo.net/en/guide/mcp).
 
 <div align="center">
 
-`FastAPI`　`Vue 3`　`SQLite`　`Docker`　`S3`　`WebDAV`　`Dark Mode`
+`Go`　`Vue 3`　`SQLite`　`Docker`　`S3`　`WebDAV`　`Dark Mode`
 
 </div>
 

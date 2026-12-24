@@ -21,21 +21,18 @@
 
 </div>
 
-## 一条命令开始
+## 运行 Go 后端
 
-```bash
-docker run -d --restart unless-stopped \
-  -p 12345:12345 \
-  -v ./data:/app/data \
-  -e APP_ENV=production \
-  -e LOG_LEVEL=warning \
-  --log-opt max-size=10m \
-  --log-opt max-file=3 \
-  --name filecodebox \
-  ghcr.io/sijinhui/filecodebox:2.10.1 # x-release-please-version
+在仓库根目录构建并启动本分支。
+
+```sh
+docker compose up -d --build
 ```
 
-访问 `http://localhost:12345`，完成首次初始化。生产环境建议固定版本号；`latest` 指向最新正式版。
+访问 `http://localhost:12345` 完成初始化。升级已有实例时，先停旧服务并备份完整数据卷。首次启动会自动备份和迁移 SQLite，升级后用原密码重新登录。也可依次执行 `make frontend`、`make build`、`bin/filecodebox` 在本机运行。
+
+Go 后端基于 [OldDreamMoon/FileCodeBoxR](https://github.com/OldDreamMoon/FileCodeBoxR/tree/8db47346505f6d664e959eec7596a29e7d91d4e0) 移植，沿用 LGPL-3.0。详见[构建、迁移与回滚指南](GO-MIGRATION.md)。
+
 ## AI 客户端与 MCP
 
 FileCodeBox 支持 **MCP Streamable HTTP**，可从兼容的 AI 客户端创建文本和文件分享。服务端点为 `http://<你的服务器地址>:12345/mcp`（本机部署可用 `http://localhost:12345/mcp`），默认无需 Token。工具包括 `share_text` 和 `share_file`。若关闭游客上传或启用 MCP Token 校验，客户端需配置 `Authorization: Bearer <管理员 Token>`。
@@ -71,7 +68,7 @@ FileCodeBox 支持 **MCP Streamable HTTP**，可从兼容的 AI 客户端创建�
 
 <div align="center">
 
-`FastAPI`　`Vue 3`　`SQLite`　`Docker`　`S3`　`WebDAV`　`Dark Mode`
+`Go`　`Vue 3`　`SQLite`　`Docker`　`S3`　`WebDAV`　`Dark Mode`
 
 </div>
 
