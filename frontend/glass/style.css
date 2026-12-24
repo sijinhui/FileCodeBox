@@ -412,7 +412,7 @@ nav button[aria-pressed='true']:after {
     opacity 150ms;
   pointer-events: none;
 }
-.code:is(:focus-within, .pad-open)::before {
+.code:is(:focus-within, .pad-open):not(.quiet-focus)::before {
   opacity: 1;
 }
 .code.complete:not(:focus-within)::before,
@@ -457,7 +457,7 @@ nav button[aria-pressed='true']:after {
   z-index: 2;
   font-size: 19px;
 }
-.code:is(:focus-within, .pad-open) span.here {
+.code:is(:focus-within, .pad-open):not(.quiet-focus) span.here {
   background-color: var(--lift);
 }
 .code:is(:focus-within, .pad-open) span.here:empty:after {
@@ -647,7 +647,7 @@ textarea::placeholder {
   outline-color: #a62318;
 }
 @media (hover: hover) {
-  .code:hover span.here,
+  .code:hover:not(.quiet-focus) span.here,
   .stepper:hover,
   .stepper button:enabled:hover,
   .expiry select:enabled:hover {

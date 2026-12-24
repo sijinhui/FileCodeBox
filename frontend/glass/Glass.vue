@@ -295,7 +295,11 @@
             <label
               class="code"
               id="code"
-              :class="{ 'pad-open': padOpen, complete: code.length === 5 }"
+              :class="{
+                'pad-open': padOpen,
+                'quiet-focus': quietFocus,
+                complete: code.length === 5
+              }"
               :style="{ '--slot': Math.min(code.length, 4) }"
             >
               <input
@@ -303,6 +307,8 @@
                 type="text"
                 :readonly="isWorking"
                 :value="code"
+                @pointerdown="quietFocus = false"
+                @blur="quietFocus = false"
                 @input="typeCode"
                 @paste.prevent="pasteCode"
                 @keydown.enter.prevent="retrieve"
@@ -599,6 +605,7 @@ const { t } = useI18n()
 const route = useRoute(),
   router = useRouter()
 const sending = computed(() => route.path === ROUTES.SEND)
+const quietFocus = ref(!sending.value && matchMedia('(hover: hover) and (pointer: fine)').matches)
 const root = ref<HTMLElement>(),
   pickupInput = ref<HTMLInputElement>(),
   expiryInput = ref<HTMLInputElement>(),
@@ -750,6 +757,7 @@ function go(send: boolean) {
   if (send !== sending.value) void router.push(send ? ROUTES.SEND : ROUTES.HOME)
 }
 function typeCode(event: Event) {
+  quietFocus.value = false
   const input = event.target as HTMLInputElement
   input.value = input.value
     .replace(/[^a-z0-9]/gi, '')
@@ -767,6 +775,7 @@ function insertCode(text: string) {
   }
 }
 function pasteCode(e: ClipboardEvent) {
+  quietFocus.value = false
   insertCode(e.clipboardData?.getData('text') || '')
 }
 async function clipboard() {
@@ -778,6 +787,7 @@ async function clipboard() {
   }
 }
 function retrieve() {
+  quietFocus.value = false
   if (isWorking.value) return
   if (code.value.length !== 5) {
     shake(pickupInput.value)
@@ -833,6 +843,10 @@ onMounted(() => {
     dark.value = value
   })
   enter()
+  if (quietFocus.value) {
+    if (document.activeElement === document.body) pickupInput.value?.focus({ preventScroll: true })
+    quietFocus.value = document.activeElement === pickupInput.value
+  }
 })
 watch(() => route.fullPath, enter)
 onUnmounted(() => appearance?.destroy())

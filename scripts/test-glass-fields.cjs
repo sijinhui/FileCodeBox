@@ -7,6 +7,39 @@ const { chromium } = require('playwright')
 const root = join(process.argv[2] || 'themes', 'glass')
 const site = 'https://glass.example'
 
+async function focusState(input) {
+  return input.evaluate(async (el) => {
+    const field = el.parentElement
+    await Promise.allSettled(field.getAnimations({ subtree: true }).map((a) => a.finished))
+    const [first, second] = field.querySelectorAll('span')
+    const marker = getComputedStyle(first, '::after')
+    return {
+      focused: document.activeElement === el,
+      caret: marker.transform !== 'none' && Math.abs(new DOMMatrix(marker.transform).b) > 0,
+      outline: getComputedStyle(field, '::before').opacity,
+      highlighted:
+        getComputedStyle(first).backgroundColor !== getComputedStyle(second).backgroundColor
+    }
+  })
+}
+
+async function pasteCode(input) {
+  return input.evaluate(async (el) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', 'B4C56')
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData })
+    )
+    await Promise.resolve()
+    return [...el.parentElement.querySelectorAll('span')].flatMap((slot) =>
+      slot
+        .getAnimations()
+        .filter((a) => a.id === 'field-feedback')
+        .map((a) => a.effect.getTiming().delay)
+    )
+  })
+}
+
 async function check(browser, width, reduced) {
   const page = await browser.newPage({
     viewport: { width, height: 780 },
@@ -39,7 +72,34 @@ async function check(browser, width, reduced) {
   })
   await page.goto(site + '/#/')
   const input = page.locator('#code input')
-  await input.focus()
+  const idle = { focused: false, caret: false, outline: '0', highlighted: false }
+  const active = { focused: true, caret: true, outline: '1', highlighted: true }
+  if (width >= 600) {
+    const quiet = { ...idle, focused: true, caret: true }
+    assert.deepEqual(await focusState(input), quiet)
+    await input.hover()
+    assert.deepEqual(await focusState(input), quiet)
+    await input.click()
+    assert.deepEqual(await focusState(input), active)
+    await page.mouse.click(10, 10)
+    assert.deepEqual(await focusState(input), idle)
+    await page.reload()
+    await input.waitFor()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    assert.deepEqual(await focusState(input), active)
+    await page.reload()
+    await input.waitFor()
+    await pasteCode(input)
+    assert.equal(await input.inputValue(), 'B4C56')
+    assert.equal((await focusState(input)).outline, '1')
+    await page.reload()
+    await input.waitFor()
+  } else {
+    assert.deepEqual(await focusState(input), idle)
+    await input.tap()
+    assert.deepEqual(await focusState(input), active)
+  }
   await page.keyboard.type('a23')
   await page.keyboard.press('Backspace')
   assert.equal(await input.inputValue(), 'A2')
@@ -63,20 +123,7 @@ async function check(browser, width, reduced) {
   await page.click('[data-key="7"]')
   assert.equal(await input.inputValue(), 'A27')
   await page.click('#padDelete')
-  const delays = await input.evaluate(async (el) => {
-    const clipboardData = new DataTransfer()
-    clipboardData.setData('text/plain', 'B4C56')
-    el.dispatchEvent(
-      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData })
-    )
-    await Promise.resolve()
-    return [...el.parentElement.querySelectorAll('span')].flatMap((slot) =>
-      slot
-        .getAnimations()
-        .filter((a) => a.id === 'field-feedback')
-        .map((a) => a.effect.getTiming().delay)
-    )
-  })
+  const delays = await pasteCode(input)
   assert.equal(await input.inputValue(), 'B4C56')
   assert.equal(delays.length, reduced ? 0 : 5)
   assert.ok(delays.every((delay, i) => i === 0 || delay > delays[i - 1]))
@@ -115,6 +162,7 @@ async function main() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
     await check(browser, 1280, false)
+    await check(browser, 1280, true)
     await check(browser, 390, false)
     await check(browser, 320, true)
   } finally {
