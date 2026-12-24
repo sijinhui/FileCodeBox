@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.17.0](https://github.com/sijinhui/FileCodeBox/compare/v2.16.0...v2.17.0) (2026-12-24)
+
+
+### Features
+
+* **glass:** autofocus the desktop pickup field with only a caret until interaction ([ebdc759](https://github.com/sijinhui/FileCodeBox/commit/ebdc7598c7cd93e8448ca51319909b071256b902))
+
 ## [2.16.0](https://github.com/sijinhui/FileCodeBox/compare/v2.15.1...v2.16.0) (2026-12-24)
 
 
