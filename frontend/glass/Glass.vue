@@ -221,8 +221,13 @@
 
         <section id="receive" v-show="!sending" :aria-busy="isWorking">
           <div class="entry">
-            <label class="code" id="code"
-              ><input
+            <label
+              class="code"
+              id="code"
+              :class="{ 'pad-open': padOpen, complete: code.length === 5 }"
+              :style="{ '--slot': Math.min(code.length, 4) }"
+            >
+              <input
                 ref="pickupInput"
                 type="text"
                 :readonly="isWorking"
@@ -239,10 +244,15 @@
                 autocapitalize="characters"
                 aria-label="5 位取件码"
                 spellcheck="false"
-              /><span v-for="n in 5" :key="n" :class="{ here: n === code.length + 1 }">{{
-                code[n - 1]
-              }}</span></label
-            >
+              />
+              <span
+                v-for="n in 5"
+                :key="n"
+                :class="{ here: n === code.length + 1 }"
+                aria-hidden="true"
+                >{{ code[n - 1] }}</span
+              >
+            </label>
             <button
               class="action"
               id="fetch"
@@ -374,27 +384,55 @@
             ></textarea>
             <div class="expiry">
               {{ expirationMethod === 'count' ? '取件次数' : '有效时间' }}
-              <span
-                ><input
+              <div class="expiry-controls">
+                <div
                   v-if="expirationMethod !== 'forever'"
-                  v-model="expirationValue"
-                  type="number"
-                  min="1"
-                  step="1"
-                  required
-                  aria-label="有效期数值"
-                  :disabled="isSubmitting" />
+                  class="stepper"
+                  role="group"
+                  :aria-label="expirationMethod === 'count' ? '取件次数' : '有效时间'"
+                >
+                  <button
+                    type="button"
+                    aria-label="减少数值"
+                    :disabled="isSubmitting || Number(expirationValue) <= 1"
+                    @click="stepExpiry(-1)"
+                  >
+                    −
+                  </button>
+                  <input
+                    ref="expiryInput"
+                    v-model="expirationValue"
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    step="1"
+                    required
+                    aria-label="有效期数值"
+                    :disabled="isSubmitting"
+                    @input="pulseField"
+                    @invalid="shake(expiryInput)"
+                  />
+                  <button
+                    type="button"
+                    aria-label="增加数值"
+                    :disabled="isSubmitting"
+                    @click="stepExpiry(1)"
+                  >
+                    +
+                  </button>
+                </div>
                 <select
                   id="term"
                   aria-label="有效期单位"
                   v-model="expirationMethod"
                   :disabled="isSubmitting"
+                  @change="pulseField"
                 >
                   <option v-for="e in expirationOptions" :key="e.value" :value="e.value">
                     {{ e.label }}
                   </option></select
-                ><svg><use href="#down" /></svg
-              ></span>
+                ><svg><use href="#down" /></svg>
+              </div>
             </div>
             <button type="submit" id="post" class="action" :disabled="isSubmitting">
               {{ isSubmitting ? '正在发送…' : '生成取件码' }}<svg><use href="#plane" /></svg>
@@ -490,6 +528,7 @@ const route = useRoute(),
 const sending = computed(() => route.path === ROUTES.SEND)
 const root = ref<HTMLElement>(),
   pickupInput = ref<HTMLInputElement>(),
+  expiryInput = ref<HTMLInputElement>(),
   fileInput = ref<HTMLInputElement>()
 const padOpen = ref(false),
   letters = ref(false),
@@ -559,6 +598,57 @@ const {
   viewDetails: viewSent
 } = useSendFlow()
 let appearance: ReturnType<typeof mountGlass> | undefined
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+// Sampled with Anime.js waapi.convertEase(eases.outBack(2.4), 20).
+const rebound = CSS.supports('animation-timing-function', 'linear(0, 1)')
+  ? 'linear(0, .2509, .4654, .646, .7952, .9156, 1.0098, 1.0803, 1.1296, 1.1603, 1.175, 1.1762, 1.1664, 1.1482, 1.1242, 1.0969, 1.0688, 1.0425, 1.0206, 1.0056, 1)'
+  : 'cubic-bezier(.2, 1.6, .4, 1)'
+function feedback(target: Element | undefined, transform: string[], delay = 0, easing = rebound) {
+  if (!target || reducedMotion.matches) return
+  for (const animation of target.getAnimations()) {
+    if (animation.id === 'field-feedback') animation.cancel()
+  }
+  target.animate({ transform }, { id: 'field-feedback', duration: 280, delay, easing })
+}
+function shake(input?: HTMLInputElement) {
+  feedback(
+    input?.parentElement ?? undefined,
+    ['none', 'translateX(-4px)', 'translateX(3px)', 'translateX(-2px)', 'none'],
+    0,
+    'ease-out'
+  )
+}
+function pulseField(event: Event) {
+  feedback(event.currentTarget as Element, ['scale(.88)', 'none'])
+}
+function stepExpiry(direction: -1 | 1) {
+  const input = expiryInput.value
+  if (!input) return
+  if (direction === 1) input.stepUp()
+  else input.stepDown()
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+// All input paths (typing, paste and the on-screen keypad) update the same code.
+watch(
+  code,
+  (value, previous) => {
+    if (sending.value || isWorking.value) return
+    const slots = pickupInput.value?.parentElement?.querySelectorAll('span')
+    slots?.forEach((slot, index) => {
+      if (value[index] === previous[index]) return
+      if (value[index]) {
+        feedback(
+          slot,
+          ['translateY(4px) scale(.88)', 'none'],
+          value.length > previous.length + 1 ? index * 32 : 0
+        )
+      } else if (previous.length - value.length === 1) {
+        feedback(slot, ['scale(.94)', 'none'])
+      }
+    })
+  },
+  { flush: 'post' }
+)
 function go(send: boolean) {
   appearance?.expand()
   if (send !== sending.value) void router.push(send ? ROUTES.SEND : ROUTES.HOME)
@@ -575,7 +665,10 @@ function insertCode(text: string) {
   if (isWorking.value) return
   const match = text.match(/(?:^|[^a-z0-9])([a-z0-9]{5})(?![a-z0-9])/i)
   if (match) code.value = match[1].toUpperCase()
-  else appearance?.say('没有找到 5 位取件码')
+  else {
+    shake(pickupInput.value)
+    appearance?.say('没有找到 5 位取件码')
+  }
 }
 function pasteCode(e: ClipboardEvent) {
   insertCode(e.clipboardData?.getData('text') || '')
@@ -591,6 +684,7 @@ async function clipboard() {
 function retrieve() {
   if (isWorking.value) return
   if (code.value.length !== 5) {
+    shake(pickupInput.value)
     appearance?.say('请输入完整的 5 位取件码')
     pickupInput.value?.focus()
     return

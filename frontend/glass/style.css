@@ -61,7 +61,8 @@ select {
 button,
 .title,
 .expiry,
-.expiry span,
+.expiry-controls,
+.stepper,
 .tools,
 header,
 nav,
@@ -199,7 +200,13 @@ header {
   position: absolute;
   inset: -25px -39px;
   pointer-events: none;
-  background: radial-gradient(ellipse closest-side, #fff9 8%, #fff5 49%, #ffffff14 79%, transparent);
+  background: radial-gradient(
+    ellipse closest-side,
+    #fff9 8%,
+    #fff5 49%,
+    #ffffff14 79%,
+    transparent
+  );
   z-index: -1;
 }
 .brand {
@@ -381,15 +388,40 @@ nav button[aria-pressed='true']:after {
   margin: 25px 0 10px;
 }
 .code {
+  --slot-gap: 10px;
+  --slot-radius: 19px;
   position: relative;
   flex: 1;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--slot-gap);
+}
+/* Size the moving outline from the grid itself, including on narrow screens. */
+.code::before {
+  content: '';
+  position: absolute;
+  grid-column: 1 / 2;
+  inset: 0;
+  border-radius: var(--slot-radius);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  transform: translateX(calc(var(--slot) * (100% + var(--slot-gap))));
+  opacity: 0;
+  transition:
+    transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 150ms;
+  pointer-events: none;
+}
+.code:is(:focus-within, .pad-open)::before {
+  opacity: 1;
+}
+.code.complete:not(:focus-within)::before,
+#receive[aria-busy='true'] .code::before {
+  opacity: 0;
 }
 .code span {
   height: 74px;
-  border-radius: 19px;
+  border-radius: var(--slot-radius);
   display: grid;
   place-items: center;
   font-size: 34px;
@@ -400,7 +432,7 @@ nav button[aria-pressed='true']:after {
     inset 0 0 0 1px var(--hair),
     0 2px 8px #2513110e;
   transition:
-    background 0.2s,
+    background-color 0.2s,
     box-shadow 0.2s;
 }
 .code span:empty:after {
@@ -410,6 +442,10 @@ nav button[aria-pressed='true']:after {
   border-radius: 50%;
   background: var(--sub);
   opacity: 0.68;
+  transition:
+    transform 180ms,
+    background-color 180ms,
+    opacity 180ms;
 }
 .code input {
   position: absolute;
@@ -421,16 +457,24 @@ nav button[aria-pressed='true']:after {
   z-index: 2;
   font-size: 19px;
 }
-.code:focus-within span.here {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  background: var(--lift);
+.code:is(:focus-within, .pad-open) span.here {
+  background-color: var(--lift);
 }
-.code:focus-within span.here:empty:after {
-  width: 2px;
-  height: 27px;
-  background: var(--ink);
-  opacity: 0.9;
+.code:is(:focus-within, .pad-open) span.here:empty:after {
+  transform: rotate(-90deg) scale(1.7, 0.8);
+  background: var(--accent);
+  opacity: 1;
+}
+.code.complete + #fetch:not(:disabled) svg {
+  animation: ready-arrow 360ms ease-out;
+}
+@keyframes ready-arrow {
+  40% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-1px);
+  }
 }
 .action {
   border-radius: 32px;
@@ -538,18 +582,92 @@ textarea::placeholder {
   margin: 10px 0 14px;
   font-size: 14px;
 }
-.expiry span {
+.expiry-controls {
   position: relative;
+  gap: 8px;
 }
-select {
+.stepper,
+.expiry select {
   height: 44px;
-  padding: 0 30px 0 10px;
+  border-radius: 15px;
+  background: var(--plate);
+  box-shadow:
+    inset 0 0 0 1px var(--hair),
+    inset 0 1px 1px #fff3;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition:
+    background-color 160ms,
+    outline-color 160ms;
+}
+.stepper button {
+  width: clamp(34px, 10vw, 44px);
+  border-radius: inherit;
+  font-size: 21px;
+  touch-action: manipulation;
+}
+.stepper button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.stepper button:enabled:active {
+  background-color: var(--lift);
+  color: var(--accent);
+}
+.stepper input {
+  width: 52px;
+  height: 100%;
+  padding: 0;
+  appearance: textfield;
+  background: transparent;
+  border: 0;
+  outline: none;
+  text-align: center;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.stepper input::-webkit-inner-spin-button,
+.stepper input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.expiry select {
+  font-size: 16px;
+  padding: 0 31px 0 13px;
+}
+.stepper:focus-within,
+.expiry select:focus {
+  background-color: var(--lift);
+  outline-color: var(--accent);
+}
+.stepper:has(input:user-invalid) {
+  outline-color: #ff887e;
+}
+.glass-root.is-light .stepper:has(input:user-invalid) {
+  outline-color: #a62318;
+}
+@media (hover: hover) {
+  .code:hover span.here,
+  .stepper:hover,
+  .stepper button:enabled:hover,
+  .expiry select:enabled:hover {
+    background-color: var(--lift);
+  }
 }
 .expiry svg {
   position: absolute;
   pointer-events: none;
-  right: 5px;
+  right: 9px;
   width: 16px;
+  transition:
+    transform 180ms,
+    color 180ms;
+}
+.expiry select:focus + svg {
+  color: var(--accent);
+}
+.expiry select:open + svg {
+  transform: rotate(180deg);
 }
 #post {
   width: 100%;
@@ -877,11 +995,11 @@ dialog h2 {
     margin: 18px 0 6px;
   }
   .code {
-    gap: 7px;
+    --slot-gap: 7px;
+    --slot-radius: 15px;
   }
   .code span {
     height: clamp(48px, 15.3vw, 66px);
-    border-radius: 15px;
     font-size: 27px;
   }
   .code span:empty:after {
@@ -933,6 +1051,9 @@ dialog h2 {
   }
 }
 @media (max-width: 355px) {
+  .stepper input {
+    width: 44px;
+  }
   .logo {
     width: 25px;
   }
@@ -969,7 +1090,9 @@ dialog h2 {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  .code::before,
+  .code span::after {
     animation: none !important;
     transition: none !important;
   }
@@ -1148,14 +1271,6 @@ dialog h2 {
     max-width: calc(100vw - 213px);
     font-size: 15px;
   }
-}
-.expiry input {
-  width: 70px;
-  background: var(--plate);
-  border: 1px solid var(--hair);
-  height: 38px;
-  border-radius: 12px;
-  text-align: center;
 }
 .expiry option {
   background: var(--pop);

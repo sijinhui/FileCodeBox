@@ -115,7 +115,7 @@ async function check(browser, theme, mobile) {
       return {
         hue: root.style.getPropertyValue('--wall-hue'),
         line: getComputedStyle(document.querySelector('#take'), '::after').backgroundColor,
-        outline: getComputedStyle(document.querySelector('#code .here')).outlineColor,
+        outline: getComputedStyle(document.querySelector('#code'), '::before').outlineColor,
         gradient: button.backgroundImage
       }
     })
