@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.18.0](https://github.com/sijinhui/FileCodeBox/compare/v2.17.0...v2.18.0) (2026-12-24)
+
+
+### Features
+
+* **glass:** match accent colours to local wallpapers ([24f9caf](https://github.com/sijinhui/FileCodeBox/commit/24f9caf81902c6b7b0f6a8ca05ed8ecadf7bdcf1))
+
 ## [2.17.0](https://github.com/sijinhui/FileCodeBox/compare/v2.16.0...v2.17.0) (2026-12-24)
 
 
