@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.19.0](https://github.com/sijinhui/FileCodeBox/compare/v2.18.0...v2.19.0) (2026-12-27)
+
+
+### Features
+
+* **wallpaper:** support random video backgrounds in Glass and 2024 ([4172f78](https://github.com/sijinhui/FileCodeBox/commit/4172f78186ccea29989a45458d1c54bf94ce0a75))
+
 ## [2.18.0](https://github.com/sijinhui/FileCodeBox/compare/v2.17.0...v2.18.0) (2026-12-24)
 
 
