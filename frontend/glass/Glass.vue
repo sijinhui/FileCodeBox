@@ -644,9 +644,9 @@ watch(
   (url) => appearance?.setCustom(!!url)
 )
 const hue = ref<number | null>(null)
-function wallpaperReady(image: HTMLImageElement) {
+function wallpaperReady(media: HTMLImageElement | HTMLVideoElement) {
   // Local wallpapers have no OSS preview. Sample the decoded original instead.
-  if (pictures.src) hue.value = wallpaperHue(image)
+  if (pictures.src && media instanceof HTMLImageElement) hue.value = wallpaperHue(media)
   appearance?.layout()
 }
 function resetWallpaper() {

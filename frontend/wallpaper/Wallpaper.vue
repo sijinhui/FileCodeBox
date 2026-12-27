@@ -1,6 +1,15 @@
 <template>
   <div class="wallpaper" aria-hidden="true">
     <div ref="layers" class="wallpaper-images">
+      <video
+        ref="videoLayer"
+        hidden
+        muted
+        loop
+        playsinline
+        disablepictureinpicture
+        preload="auto"
+      ></video>
       <img ref="preview" class="preview" hidden alt="" fetchpriority="high" />
       <img ref="wall" :id="glass ? 'wall' : undefined" hidden alt="" />
     </div>
@@ -11,10 +20,11 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 
+defineOptions({ name: 'SiteWallpaper' })
 const props = defineProps<{ src: string; glass?: boolean }>()
 const emit = defineEmits<{
   reset: []
-  ready: [image: HTMLImageElement]
+  ready: [media: HTMLImageElement | HTMLVideoElement]
   revealed: []
   preview: [image: HTMLImageElement]
 }>()
@@ -22,6 +32,7 @@ const layers = ref<HTMLDivElement>()
 const veil = ref<HTMLDivElement>()
 const preview = ref<HTMLImageElement>()
 const wall = ref<HTMLImageElement>()
+const videoLayer = ref<HTMLVideoElement>()
 
 function isSiteImage(url: URL) {
   return url.origin === 'https://oss.xiaosi.cc' && url.pathname.startsWith('/images/')
@@ -48,23 +59,30 @@ function previewUrl(url: URL) {
   return thumb
 }
 
-async function resolveWallpaper(src: string, signal: AbortSignal) {
+async function resolveWallpaper(
+  src: string,
+  signal: AbortSignal
+): Promise<{ url: URL; type: 'image' | 'video' }> {
   const url = new URL(src, location.href)
   if (url.origin === 'https://img.xiaosi.cc' && url.pathname === '/random') {
-    // Resolve once so the preview and the WebGL texture use the same random image.
-    url.searchParams.set('format', 'json')
+    // Resolve once, keeping the configured site and image processing parameters.
+    const request = new URL(url)
+    request.searchParams.set('format', 'json')
     try {
-      const response = await fetch(url, { credentials: 'omit', signal })
+      const response = await fetch(request, { credentials: 'omit', signal })
       if (response.ok) {
-        const target = new URL((await response.json()).url)
-        if (isSiteImage(target)) return target
+        const { url: href, type = 'image' } = await response.json()
+        const target = new URL(href)
+        if (type === 'video' && target.origin === 'https://oss.xiaosi.cc') {
+          return { url: target, type }
+        }
+        if (type === 'image' && isSiteImage(target)) return { url: target, type }
       }
     } catch {
       // The original redirect can still work when JSON or CORS is unavailable.
     }
-    return new URL(src, location.href)
   }
-  return url
+  return { url, type: 'image' }
 }
 
 // Sampled once with Anime.js waapi.convertEase(eases.inOutSine, 24).
@@ -106,6 +124,8 @@ async function decode(image: HTMLImageElement, url: URL) {
 onMounted(() => {
   const small = preview.value!
   const full = wall.value!
+  const video = videoLayer.value!
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const container = layers.value!
   const edge = veil.value
   watch(
@@ -114,16 +134,16 @@ onMounted(() => {
       const controller = new AbortController()
       const { signal } = controller
       let reveal: Animation | undefined
-      function show(image: HTMLImageElement, duration: number) {
+      function show(media: HTMLImageElement | HTMLVideoElement, duration: number) {
         const first = small.hidden && full.hidden
-        image.hidden = false
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        media.hidden = false
+        if (reduced.matches) return
         // Reveal both layers together so the original can take over mid-animation.
         if (first && edge) {
           reveal = spread(container, edge)
           if (reveal) return
         }
-        return image.animate({ opacity: [0, 1] }, { duration, easing: edge ? sine : 'ease-in-out' })
+        return media.animate({ opacity: [0, 1] }, { duration, easing: edge ? sine : 'ease-in-out' })
       }
       onCleanup(() => {
         controller.abort()
@@ -135,16 +155,39 @@ onMounted(() => {
           }
           container.getAnimations().forEach((animation) => animation.cancel())
         }
-        for (const image of [small, full]) {
-          image.getAnimations().forEach((animation) => animation.cancel())
-          image.hidden = true
-          image.removeAttribute('src')
+        for (const media of [small, full, video]) {
+          media.getAnimations().forEach((animation) => animation.cancel())
+          media.hidden = true
+          media.removeAttribute('src')
         }
+        if (video.networkState !== video.NETWORK_EMPTY) video.load()
         emit('reset')
       })
       if (!src) return
-      const url = await resolveWallpaper(src, signal)
+      const { url, type } = await resolveWallpaper(src, signal)
       if (signal.aborted) return
+
+      if (type === 'video') {
+        // Use live CSS glass instead of uploading a static frame to the image lens.
+        function syncPlayback() {
+          if (reduced.matches || document.hidden) video.pause()
+          else void video.play().catch(() => {}) // Autoplay blocked: keep the decoded frame.
+        }
+        video.addEventListener(
+          'loadeddata',
+          () => {
+            show(video, 480)
+            emit('ready', video)
+          },
+          { once: true, signal }
+        )
+        video.muted = true
+        video.src = url.href
+        reduced.addEventListener('change', syncPlayback, { signal })
+        document.addEventListener('visibilitychange', syncPlayback, { signal })
+        syncPlayback()
+        return
+      }
 
       const thumb = previewUrl(url)
       if (thumb) {
@@ -193,7 +236,8 @@ onMounted(() => {
 .wallpaper,
 .wallpaper-images,
 .veil,
-.wallpaper img {
+.wallpaper img,
+.wallpaper video {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -216,7 +260,8 @@ onMounted(() => {
   overflow: hidden;
   background: var(--wallpaper-base);
 }
-.wallpaper img {
+.wallpaper img,
+.wallpaper video {
   max-width: none;
   object-fit: cover;
   object-position: var(--crop, 50%) var(--crop, 50%);

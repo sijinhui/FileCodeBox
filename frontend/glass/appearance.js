@@ -233,6 +233,7 @@ export function mountGlass(body, closeCard, onTheme) {
     }
   }
   const wall = $('wall'),
+    video = body.querySelector('.wallpaper video'),
     panel = $('panel'),
     mobile = matchMedia('(max-width:680px) and (orientation:portrait)'),
     reduced = matchMedia('(prefers-reduced-motion:reduce)')
@@ -253,11 +254,16 @@ export function mountGlass(body, closeCard, onTheme) {
     const v = (custom ? customCrop : crops[cropAxis()]) ?? 50
     $('crop').value = v
     body.style.setProperty('--crop', v + '%')
-    if (!wall.naturalWidth) return
-    const wide = innerWidth / innerHeight > wall.naturalWidth / wall.naturalHeight
-    const scale = Math.max(innerWidth / wall.naturalWidth, innerHeight / wall.naturalHeight)
-    const width = wall.naturalWidth * scale,
-      height = wall.naturalHeight * scale
+    const w = video.hidden ? wall.naturalWidth : video.videoWidth
+    const h = video.hidden ? wall.naturalHeight : video.videoHeight
+    if (!w || !h) return
+    const wide = innerWidth / innerHeight > w / h
+    $('cropValue').textContent = (wide ? '上下 ' : '左右 ') + v + '%'
+    // Videos use object-position directly. Only the image lens needs explicit bounds.
+    if (!video.hidden) return
+    const scale = Math.max(innerWidth / w, innerHeight / h)
+    const width = w * scale,
+      height = h * scale
     const x = (innerWidth - width) * (wide ? 0.5 : v / 100),
       y = (innerHeight - height) * (wide ? v / 100 : 0.5)
     Object.assign(wall.style, {
@@ -266,7 +272,6 @@ export function mountGlass(body, closeCard, onTheme) {
       left: x + 'px',
       top: y + 'px'
     })
-    $('cropValue').textContent = (wide ? '上下 ' : '左右 ') + v + '%'
     queue()
   }
   function adapt() {

@@ -111,7 +111,7 @@ FileCodeBox 支持两种配置方式：
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
 | `opacity` | float | `0.9` | 界面透明度（0-1） |
-| `background` | string | `""` | 自定义背景图片 URL，为空则使用默认背景 |
+| `background` | string | `""` | 自定义背景图片 URL，留空使用默认背景。浮光和 2024 主题使用 `https://img.xiaosi.cc/random` 时，按接口返回的 `type` 自动显示图片或视频 |
 
 ## 管理员设置
 

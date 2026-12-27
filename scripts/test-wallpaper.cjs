@@ -8,6 +8,8 @@ const root = process.argv[2] || 'themes'
 const site = 'http://localhost:12345'
 const random = 'https://img.xiaosi.cc/random'
 const original = 'https://oss.xiaosi.cc/images/test.png'
+// Deliberately omit the extension. The API's type determines how to display this URL.
+const movie = 'https://oss.xiaosi.cc/videos-1080p/images/test/stream'
 const crop = 'image/resize,m_fill,w_2560,h_1632/quality,q_82/format,jpg/interlace,1'
 const cropped = original + '?x-oss-process=' + crop
 const thumbnail =
@@ -19,7 +21,29 @@ const image = {
   body: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#358391"/></svg>'
 }
 
-async function check(browser, theme, mobile) {
+// Record a short clip in Chrome so the test can exercise real decoding without OSS or ffmpeg.
+async function makeVideo(browser) {
+  const page = await browser.newPage()
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 160
+    canvas.height = 90
+    const ctx = canvas.getContext('2d')
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' })
+    const data = new Promise((resolve) => (recorder.ondataavailable = (e) => resolve(e.data)))
+    recorder.start()
+    for (let i = 0; i < 20; i++) {
+      ctx.fillRect(i * 8, 0, 8, 90)
+      await new Promise(requestAnimationFrame)
+    }
+    recorder.stop()
+    return [...new Uint8Array(await (await data).arrayBuffer())]
+  })
+  await page.close()
+  return { contentType: 'video/webm', body: Buffer.from(bytes) }
+}
+
+async function check(browser, theme, mobile, clip) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     reducedMotion: mobile ? 'reduce' : 'no-preference'
@@ -29,6 +53,7 @@ async function check(browser, theme, mobile) {
   const requests = []
   page.on('pageerror', (error) => errors.push(error.message))
   let background = random
+  let wallpaper = { type: 'image', url: original }
   const pending = []
   async function take(url) {
     for (let attempt = 0; attempt < 250; attempt++) {
@@ -58,9 +83,10 @@ async function check(browser, theme, mobile) {
     }
     requests.push(url.href)
     if (url.origin + url.pathname === random && url.searchParams.get('format') === 'json') {
-      const target = url.searchParams.get('x-oss-process') === crop ? cropped : original
-      return route.fulfill({ json: { url: target }, headers: image.headers })
+      const json = url.searchParams.get('x-oss-process') === crop ? { url: cropped } : wallpaper
+      return route.fulfill({ json, headers: image.headers })
     }
+    if (url.href === movie) return route.fulfill(clip)
     if ([thumbnail, original, cropped, croppedThumb].includes(url.href)) return pending.push(route)
     return route.fulfill(image)
   })
@@ -387,6 +413,47 @@ async function check(browser, theme, mobile) {
   await open(signed)
   await large.waitFor()
   assert.deepEqual(requests, [signed])
+
+  wallpaper = { type: 'video', url: movie }
+  if (mobile) await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(random)
+  const video = page.locator('.wallpaper video')
+  await video.waitFor()
+  assert.deepEqual(requests, [random + '?format=json', movie])
+  assert.ok(await small.isHidden())
+  assert.ok(await large.isHidden())
+  assert.ok(await lens.isHidden())
+  assert.ok(await video.evaluate((v) => v.muted && v.loop && v.playsInline && !v.controls))
+  assert.equal(await video.evaluate((v) => getComputedStyle(v).objectFit), 'cover')
+  if (mobile) {
+    assert.ok(await video.evaluate((v) => v.paused && v.videoWidth === 160))
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  }
+  await page.waitForFunction(() => document.querySelector('.wallpaper video').currentTime > 0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => document.querySelector('.wallpaper video').paused)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForFunction(() => !document.querySelector('.wallpaper video').paused)
+  if (theme === 'glass') {
+    await page.locator('#crop').evaluate((el) => {
+      el.value = 37
+      el.dispatchEvent(new Event('input'))
+    })
+    assert.equal(await video.evaluate((v) => getComputedStyle(v).objectPosition), '37% 37%')
+    assert.match(await page.locator('#cropValue').textContent(), /左右 37%/)
+    await page.locator('#picturePick').setInputFiles({
+      name: 'still.svg',
+      mimeType: image.contentType,
+      buffer: Buffer.from(image.body)
+    })
+    await lens.waitFor()
+    assert.ok(await video.evaluate((v) => v.hidden && v.paused && !v.hasAttribute('src')))
+    await useOfficial()
+    await video.waitFor()
+    assert.ok(await lens.isHidden())
+    assert.equal((await palette()).hue, '')
+  }
+
   if (theme === 'glass') {
     await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
     await open(signed)
@@ -414,8 +481,9 @@ async function check(browser, theme, mobile) {
 async function main() {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
+    const clip = await makeVideo(browser)
     for (const theme of ['glass', '2024']) {
-      for (const mobile of [false, true]) await check(browser, theme, mobile)
+      for (const mobile of [false, true]) await check(browser, theme, mobile, clip)
     }
   } finally {
     await browser.close()
