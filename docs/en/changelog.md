@@ -1,6 +1,6 @@
 ## [Unreleased]
 
-<!-- Current release: 2.19.0 x-release-please-version -->
+<!-- Current release: 2.20.0 x-release-please-version -->
 
 ### Added
 

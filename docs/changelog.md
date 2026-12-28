@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.20.0](https://github.com/sijinhui/FileCodeBox/compare/v2.19.0...v2.20.0) (2026-12-28)
+
+
+### Features
+
+* **glass:** default portrait wallpaper framing to 30 percent ([8c87f7b](https://github.com/sijinhui/FileCodeBox/commit/8c87f7b9b9a8dfbad6c27b52618d8481eb82d8e6))
+
 ## [2.19.0](https://github.com/sijinhui/FileCodeBox/compare/v2.18.0...v2.19.0) (2026-12-27)
 
 
