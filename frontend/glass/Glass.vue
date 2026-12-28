@@ -258,7 +258,7 @@
         </div>
         <div class="prefGroup">
           <label for="crop">壁纸取景 <output id="cropValue" for="crop"></output></label>
-          <input id="crop" type="range" min="0" max="100" value="20" />
+          <input id="crop" type="range" min="0" max="100" />
           <button id="reset" type="button" title="重置玻璃、蒙版和取景参数，保留当前壁纸">
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M3.5 4.5V10H9M4 10a8.5 8.5 0 1 1 1.6 7.7" /></svg

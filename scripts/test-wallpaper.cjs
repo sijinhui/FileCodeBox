@@ -22,23 +22,23 @@ const image = {
 }
 
 // Record a short clip in Chrome so the test can exercise real decoding without OSS or ffmpeg.
-async function makeVideo(browser) {
+async function makeVideo(browser, portrait = false) {
   const page = await browser.newPage()
-  const bytes = await page.evaluate(async () => {
+  const bytes = await page.evaluate(async (portrait) => {
     const canvas = document.createElement('canvas')
-    canvas.width = 160
-    canvas.height = 90
+    canvas.width = portrait ? 90 : 160
+    canvas.height = portrait ? 160 : 90
     const ctx = canvas.getContext('2d')
     const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: 'video/webm' })
     const data = new Promise((resolve) => (recorder.ondataavailable = (e) => resolve(e.data)))
     recorder.start()
     for (let i = 0; i < 20; i++) {
-      ctx.fillRect(i * 8, 0, 8, 90)
+      ctx.fillRect(i * 8, 0, 8, canvas.height)
       await new Promise(requestAnimationFrame)
     }
     recorder.stop()
     return [...new Uint8Array(await (await data).arrayBuffer())]
-  })
+  }, portrait)
   await page.close()
   return { contentType: 'video/webm', body: Buffer.from(bytes) }
 }
@@ -221,6 +221,19 @@ async function check(browser, theme, mobile, clip) {
     await page.locator('.wallpaper').waitFor()
   }
 
+  if (theme === 'glass') {
+    const portrait = { ...image, body: image.body.replace('width="960"', 'width="300"') }
+    await open(original)
+    await (await take(thumbnail)).fulfill(portrait)
+    await small.waitFor()
+    assert.equal(await small.evaluate((el) => getComputedStyle(el).objectPosition), '30% 30%')
+    await (await take(original)).fulfill(portrait)
+    await large.waitFor()
+    assert.equal(await page.locator('#crop').inputValue(), '30')
+    assert.ok(
+      await large.evaluate((el) => Math.abs(el.offsetTop - (innerHeight - el.height) * 0.3) < 1)
+    )
+  }
   await open(random)
   const base = await page
     .locator('.wallpaper')
@@ -234,6 +247,7 @@ async function check(browser, theme, mobile, clip) {
   if (theme === 'glass' && !mobile) await checkSpread()
   else assert.ok(await veil.isHidden())
   if (theme === 'glass') {
+    assert.equal(await page.locator('#crop').inputValue(), '50')
     await checkCards()
     const dark = await palette()
     assert.equal(dark.hue, '195')
@@ -435,12 +449,24 @@ async function check(browser, theme, mobile, clip) {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.waitForFunction(() => !document.querySelector('.wallpaper video').paused)
   if (theme === 'glass') {
+    assert.equal(await page.locator('#crop').inputValue(), '50')
+    clip = await makeVideo(browser, true)
+    await open(random)
+    await video.waitFor()
+    assert.equal(await video.evaluate((v) => getComputedStyle(v).objectPosition), '30% 30%')
     await page.locator('#crop').evaluate((el) => {
       el.value = 37
-      el.dispatchEvent(new Event('input'))
+      el.dispatchEvent(new Event('input', { bubbles: true }))
     })
     assert.equal(await video.evaluate((v) => getComputedStyle(v).objectPosition), '37% 37%')
-    assert.match(await page.locator('#cropValue').textContent(), /左右 37%/)
+    assert.equal(await page.locator('#cropValue').textContent(), mobile ? '左右 37%' : '上下 37%')
+    await open(random)
+    await video.waitFor()
+    assert.equal(await page.locator('#crop').inputValue(), '37')
+    await page.click('#adjust')
+    await page.click('#reset')
+    assert.equal(await page.locator('#crop').inputValue(), '30')
+    await page.keyboard.press('Escape')
     await page.locator('#picturePick').setInputFiles({
       name: 'still.svg',
       mimeType: image.contentType,

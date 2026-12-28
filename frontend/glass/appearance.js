@@ -233,6 +233,7 @@ export function mountGlass(body, closeCard, onTheme) {
     }
   }
   const wall = $('wall'),
+    preview = body.querySelector('.wallpaper .preview'),
     video = body.querySelector('.wallpaper video'),
     panel = $('panel'),
     mobile = matchMedia('(max-width:680px) and (orientation:portrait)'),
@@ -251,16 +252,18 @@ export function mountGlass(body, closeCard, onTheme) {
   const cropAxis = () => (innerHeight > innerWidth ? 'portrait' : 'landscape')
   let customCrop = null
   function layout() {
-    const v = (custom ? customCrop : crops[cropAxis()]) ?? 50
+    // Defaults follow the media, while manual preferences follow the viewport.
+    const image = wall.hidden ? preview : wall
+    const w = video.hidden ? image.naturalWidth : video.videoWidth
+    const h = video.hidden ? image.naturalHeight : video.videoHeight
+    const v = (custom ? customCrop : crops[cropAxis()]) ?? (h > w ? 30 : 50)
     $('crop').value = v
     body.style.setProperty('--crop', v + '%')
-    const w = video.hidden ? wall.naturalWidth : video.videoWidth
-    const h = video.hidden ? wall.naturalHeight : video.videoHeight
     if (!w || !h) return
     const wide = innerWidth / innerHeight > w / h
     $('cropValue').textContent = (wide ? '上下 ' : '左右 ') + v + '%'
-    // Videos use object-position directly. Only the image lens needs explicit bounds.
-    if (!video.hidden) return
+    // The preview and video use object-position. Only the image lens needs explicit bounds.
+    if (wall.hidden) return
     const scale = Math.max(innerWidth / w, innerHeight / h)
     const width = w * scale,
       height = h * scale
@@ -281,6 +284,7 @@ export function mountGlass(body, closeCard, onTheme) {
     layout()
   }
   mobile.addEventListener('change', adapt, { signal })
+  preview.addEventListener('load', layout, { signal })
   window.addEventListener('resize', layout, { signal })
   $('crop').oninput = () => {
     if (custom) customCrop = Number($('crop').value)
