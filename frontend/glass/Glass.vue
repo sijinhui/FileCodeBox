@@ -252,7 +252,7 @@
             type="range"
             min="0"
             max="100"
-            value="100"
+            value="75"
           />
           <p>数值越高，壁纸越接近原图。</p>
         </div>

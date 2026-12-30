@@ -28,7 +28,7 @@ patch('index.html', [
         const prefs = JSON.parse(localStorage.getItem('xiaosi.glass.appearance.v1'))
         const light = prefs?.light === true
         const value = light ? prefs.lightMask : prefs?.darkMask
-        const transparency = Number.isInteger(value) && value >= 0 && value <= 100 ? value : light ? 100 : 55
+        const transparency = Number.isInteger(value) && value >= 0 && value <= 100 ? value : light ? 75 : 55
         root.style.setProperty('--wallpaper-mask', 'rgb(' + (light ? '255 255 255' : '9 9 11') + ' / ' + (100 - transparency) + '%)')
       } else {
         const mode = localStorage.getItem('colorMode')
