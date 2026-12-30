@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.20.1](https://github.com/sijinhui/FileCodeBox/compare/v2.20.0...v2.20.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **glass:** default light mode wallpaper mask transparency to 75 percent ([323e827](https://github.com/sijinhui/FileCodeBox/commit/323e8275cdc459659cce68cf6b222e91859df5e1))
+
 ## [2.20.0](https://github.com/sijinhui/FileCodeBox/compare/v2.19.0...v2.20.0) (2026-12-28)
 
 
